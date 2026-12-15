@@ -1,0 +1,158 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Core surfaces & typography */
+    --background: 210 40% 98%;
+    --foreground: 222 47% 11%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+
+    /* Brand Blue Palette */
+    --primary: 221 83% 53%;
+    --primary-hover: 221 83% 45%;
+    --primary-foreground: 210 40% 98%;
+    --primary-subtle: 214 95% 95%;
+    --primary-subtle-foreground: 221 75% 38%;
+    --primary-border: 214 82% 84%;
+
+    /* Neutral & Secondary */
+    --secondary: 214 32% 94%;
+    --secondary-foreground: 222 47% 15%;
+
+    --muted: 210 35% 94%;
+    --muted-foreground: 215 16% 45%;
+
+    --accent: 214 95% 95%;
+    --accent-foreground: 221 75% 38%;
+
+    /* Semantic Status Tokens */
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --destructive-subtle: 0 86% 96%;
+    --destructive-subtle-foreground: 0 72% 40%;
+    --destructive-border: 0 74% 86%;
+
+    --success: 152 69% 31%;
+    --success-foreground: 0 0% 100%;
+    --success-subtle: 152 76% 94%;
+    --success-subtle-foreground: 152 69% 25%;
+    --success-border: 152 55% 80%;
+
+    --warning: 38 92% 45%;
+    --warning-foreground: 0 0% 100%;
+    --warning-subtle: 45 93% 94%;
+    --warning-subtle-foreground: 32 81% 29%;
+    --warning-border: 43 85% 80%;
+
+    --info: 217 91% 55%;
+    --info-foreground: 0 0% 100%;
+    --info-subtle: 214 95% 95%;
+    --info-subtle-foreground: 221 75% 38%;
+    --info-border: 214 82% 84%;
+
+    /* Borders & Focus */
+    --border: 214 20% 89%;
+    --input: 214 20% 85%;
+    --ring: 221 83% 53%;
+    --overlay: 222 47% 6%;
+
+    /* Sidebar Tokens */
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 222 30% 22%;
+    --sidebar-primary: 221 83% 53%;
+    --sidebar-primary-foreground: 210 40% 98%;
+    --sidebar-accent: 214 95% 95%;
+    --sidebar-accent-foreground: 221 83% 45%;
+    --sidebar-border: 214 25% 90%;
+    --sidebar-ring: 221 83% 53%;
+
+    /* Radius */
+    --radius: 0.5rem;
+  }
+
+  /* Prepared structure for future dark mode */
+  .dark {
+    --background: 222 24% 8%;
+    --foreground: 210 20% 96%;
+
+    --card: 222 22% 11%;
+    --card-foreground: 210 20% 96%;
+
+    --popover: 222 22% 11%;
+    --popover-foreground: 210 20% 96%;
+
+    --primary: 221 83% 53%;
+    --primary-hover: 221 83% 47%;
+    --primary-foreground: 0 0% 100%;
+    --primary-subtle: 221 45% 18%;
+    --primary-subtle-foreground: 213 94% 84%;
+    --primary-border: 221 45% 28%;
+
+    --secondary: 220 18% 16%;
+    --secondary-foreground: 210 20% 96%;
+
+    --muted: 220 18% 15%;
+    --muted-foreground: 215 15% 65%;
+
+    --accent: 220 18% 17%;
+    --accent-foreground: 210 20% 96%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --destructive-subtle: 0 45% 18%;
+    --destructive-subtle-foreground: 0 85% 82%;
+    --destructive-border: 0 45% 28%;
+
+    --success: 152 69% 35%;
+    --success-foreground: 0 0% 100%;
+    --success-subtle: 152 40% 16%;
+    --success-subtle-foreground: 152 70% 78%;
+    --success-border: 152 38% 28%;
+
+    --warning: 38 92% 45%;
+    --warning-foreground: 0 0% 100%;
+    --warning-subtle: 38 40% 16%;
+    --warning-subtle-foreground: 45 90% 78%;
+    --warning-border: 38 38% 28%;
+
+    --info: 221 83% 53%;
+    --info-foreground: 0 0% 100%;
+    --info-subtle: 221 45% 18%;
+    --info-subtle-foreground: 213 94% 84%;
+    --info-border: 221 45% 28%;
+
+    --border: 220 16% 20%;
+    --input: 220 16% 22%;
+    --ring: 221 83% 53%;
+    --overlay: 222 47% 4%;
+
+    --sidebar-background: 222 24% 9%;
+    --sidebar-foreground: 210 20% 88%;
+    --sidebar-primary: 221 83% 53%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 220 18% 16%;
+    --sidebar-accent-foreground: 210 20% 98%;
+    --sidebar-border: 220 16% 18%;
+    --sidebar-ring: 221 83% 53%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    font-family: 'Tajawal', system-ui, -apple-system, sans-serif;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: 'tnum' on, 'lnum' on;
+  }
+}

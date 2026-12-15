@@ -59,6 +59,8 @@ npm run dev      # تشغيل بيئة التطوير
 npm run build    # بناء نسخة الإنتاج
 ```
 
+- **نظام التصميم (Design System):** موثق في [documentation/FRONTEND_DESIGN_SYSTEM.md](documentation/FRONTEND_DESIGN_SYSTEM.md)، ويمكن معاينة المكونات محلياً عبر المسار `/components`.
+
 ## التحقق من الاتصال بقاعدة البيانات
 
 بعد تشغيل الخلفية، افتح أو استعلم عن نقطة الفحص:
