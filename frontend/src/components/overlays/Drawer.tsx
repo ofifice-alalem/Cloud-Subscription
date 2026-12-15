@@ -69,7 +69,7 @@ DrawerContent.displayName = 'DrawerContent';
 export function DrawerHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn('flex flex-col space-y-1.5 border-b pb-4 text-start', className)}
+      className={cn('flex flex-col space-y-1.5 pe-8 text-start', className)}
       {...props}
     />
   );
@@ -79,7 +79,7 @@ export function DrawerFooter({ className, ...props }: React.HTMLAttributes<HTMLD
   return (
     <div
       className={cn(
-        'mt-auto flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end',
+        'mt-auto flex flex-col-reverse gap-2 pt-4 sm:flex-row sm:justify-end',
         className
       )}
       {...props}

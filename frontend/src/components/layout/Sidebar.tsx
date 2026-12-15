@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { ChevronDown, ChevronLeft, Cloud, PanelRightClose, PanelRightOpen, X } from 'lucide-react';
+import { ChevronDown, Cloud, PanelRightClose, PanelRightOpen, X } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
@@ -96,18 +96,27 @@ export function Sidebar({
                   type="button"
                   onClick={() => toggleGroup(item.id)}
                   aria-expanded={isGroupExpanded}
-                  className="flex w-full items-center justify-between gap-2 rounded-control px-2.5 py-2 text-xs font-bold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                  className="flex w-full items-center justify-between gap-2 rounded-control px-2.5 py-2 text-xs font-bold text-muted-foreground transition-colors hover:bg-foreground/[0.04] hover:text-foreground dark:hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
                 >
-                  <span>{item.label}</span>
-                  {isGroupExpanded ? (
-                    <ChevronDown className="h-3.5 w-3.5 shrink-0" />
-                  ) : (
-                    <ChevronLeft className="h-3.5 w-3.5 shrink-0" />
-                  )}
+                  <span className="flex items-center gap-2">
+                    <span className="shrink-0 opacity-80">{item.icon}</span>
+                    <span>{item.label}</span>
+                  </span>
+                  <ChevronDown
+                    className={cn(
+                      'h-3.5 w-3.5 shrink-0 transition-transform duration-200',
+                      !isGroupExpanded && 'rotate-90'
+                    )}
+                  />
                 </button>
 
-                {isGroupExpanded && (
-                  <div className="mt-1 space-y-1">
+                <div
+                  className={cn(
+                    'grid transition-all duration-200 ease-out',
+                    isGroupExpanded ? 'mt-1 grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                  )}
+                >
+                  <div className="space-y-1 overflow-hidden">
                     {item.children!.map((child) => {
                       const isChildActive = child.id === activeId;
                       return (
@@ -133,7 +142,7 @@ export function Sidebar({
                       );
                     })}
                   </div>
-                )}
+                </div>
               </div>
             );
           }

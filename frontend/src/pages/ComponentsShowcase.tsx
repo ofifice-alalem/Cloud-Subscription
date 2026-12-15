@@ -132,10 +132,10 @@ const weeklyBars = [
 ];
 
 const topUnits = [
-  { name: 'مركز البيانات الرئيسي', email: 'core@cloud.example', amount: '430,871', initials: 'م ر' },
-  { name: 'بوابة الخدمات الموحدة', email: 'gateway@cloud.example', amount: '361,253', initials: 'ب خ' },
-  { name: 'منصة الفوترة الذكية', email: 'billing@cloud.example', amount: '297,105', initials: 'م ف' },
-  { name: 'وحدة التحقق السحابية', email: 'auth@cloud.example', amount: '12,893', initials: 'و ت' },
+  { name: 'مركز البيانات الرئيسي', email: 'core@cloud.example', amount: '430,871', initials: 'م ر', tone: 'bg-primary-subtle text-primary-subtle-foreground' },
+  { name: 'بوابة الخدمات الموحدة', email: 'gateway@cloud.example', amount: '361,253', initials: 'ب خ', tone: 'bg-info-subtle text-info-subtle-foreground' },
+  { name: 'منصة الفوترة الذكية', email: 'billing@cloud.example', amount: '297,105', initials: 'م ف', tone: 'bg-success-subtle text-success-subtle-foreground' },
+  { name: 'وحدة التحقق السحابية', email: 'auth@cloud.example', amount: '12,893', initials: 'و ت', tone: 'bg-warning-subtle text-warning-subtle-foreground' },
 ];
 
 const currencyRows = [
@@ -211,7 +211,12 @@ export function ComponentsShowcase() {
           return;
         }
         setActiveNav(id);
-        document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+        const target = document.getElementById(id);
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth' });
+        } else {
+          toast({ title: `تم تحديد القسم: ${id}`, variant: 'info' });
+        }
       }}
       notifications={sampleNotifications}
       onNotificationClick={() => toast({ title: 'تم فتح الإشعار', variant: 'info' })}
@@ -237,8 +242,8 @@ export function ComponentsShowcase() {
         }
       />
 
-      {/* Sub-navigation Tab Strip */}
-      <div className="inline-flex flex-wrap items-center gap-1 rounded-control border bg-muted/60 p-1">
+      {/* Sub-navigation Tab Strip (20% supporting surface + 10% active accent) */}
+      <div className="inline-flex flex-wrap items-center gap-1 rounded-control border border-border/80 bg-secondary/70 p-1">
         {viewTabs.map((tab) => (
           <button
             key={tab.id}
@@ -248,10 +253,10 @@ export function ComponentsShowcase() {
               document.getElementById(tab.id)?.scrollIntoView({ behavior: 'smooth' });
             }}
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-control px-3 py-1.5 text-[13px] font-medium transition-all',
+              'inline-flex items-center gap-1.5 rounded-control px-3.5 py-1.5 text-[13px] font-medium transition-all',
               activeTab === tab.id
-                ? 'bg-card text-foreground shadow-xs'
-                : 'text-muted-foreground hover:text-foreground'
+                ? 'bg-primary text-primary-foreground shadow-xs'
+                : 'text-muted-foreground hover:bg-card/60 hover:text-foreground'
             )}
           >
             {tab.icon}
@@ -270,16 +275,18 @@ export function ComponentsShowcase() {
               <p className="mt-2.5 text-3xl font-bold tracking-tight text-foreground tabular-nums">
                 {kpi.value}
               </p>
-              <div className="mt-3 flex items-center gap-2 text-sm">
+              <div className="mt-3 flex items-center gap-2 text-xs">
                 <span
                   className={cn(
-                    'font-semibold tabular-nums',
-                    kpi.positive ? 'text-success-subtle-foreground' : 'text-destructive-subtle-foreground'
+                    'rounded-badge px-2 py-0.5 font-semibold tabular-nums',
+                    kpi.positive
+                      ? 'bg-success-subtle text-success-subtle-foreground'
+                      : 'bg-destructive-subtle text-destructive-subtle-foreground'
                   )}
                 >
                   {kpi.delta}
                 </span>
-                <span className="text-muted-foreground">· {kpi.period}</span>
+                <span className="text-muted-foreground">{kpi.period}</span>
               </div>
             </div>
           ))}
@@ -310,6 +317,12 @@ export function ComponentsShowcase() {
               </div>
               <div className="flex-1">
                 <svg viewBox="0 0 360 140" className="h-40 w-full overflow-visible">
+                  <defs>
+                    <linearGradient id="txAreaFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity="0.22" />
+                      <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity="0" />
+                    </linearGradient>
+                  </defs>
                   {[12, 42, 72, 102, 132].map((y) => (
                     <line
                       key={y}
@@ -321,22 +334,27 @@ export function ComponentsShowcase() {
                       strokeDasharray="3 3"
                     />
                   ))}
+                  <path
+                    d="M0,122 L60,114 L120,62 L180,65 L240,46 L300,72 L360,34 L360,132 L0,132 Z"
+                    fill="url(#txAreaFill)"
+                  />
                   <polyline
                     fill="none"
                     stroke="hsl(var(--chart-4))"
-                    strokeWidth="1.4"
+                    strokeWidth="1.5"
                     strokeDasharray="3 3"
-                    strokeOpacity="0.65"
+                    strokeOpacity="0.75"
                     points="0,108 60,56 120,76 180,88 240,56 300,98 360,24"
                   />
                   <polyline
                     fill="none"
                     stroke="hsl(var(--primary))"
-                    strokeWidth="2"
+                    strokeWidth="2.2"
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     points="0,122 60,114 120,62 180,65 240,46 300,72 360,34"
                   />
+                  <circle cx="360" cy="34" r="4" fill="hsl(var(--primary))" />
                 </svg>
                 <div className="mt-2 flex justify-between text-xs text-muted-foreground">
                   {weeklyBars.map((b) => (
@@ -382,7 +400,9 @@ export function ComponentsShowcase() {
                         style={{ height: `${bar.value}%` }}
                         className={cn(
                           'w-full rounded-t-md transition-colors',
-                          bar.active ? 'bg-primary' : 'bg-muted hover:bg-primary/35'
+                          bar.active
+                            ? 'bg-gradient-to-t from-primary to-chart-2 shadow-xs'
+                            : 'bg-secondary hover:bg-primary/40'
                         )}
                       />
                     </div>
@@ -442,7 +462,7 @@ export function ComponentsShowcase() {
               {topUnits.map((unit) => (
                 <div key={unit.email} className="flex items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-subtle text-xs font-bold text-primary-subtle-foreground">
+                    <div className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold', unit.tone)}>
                       {unit.initials}
                     </div>
                     <div className="min-w-0">

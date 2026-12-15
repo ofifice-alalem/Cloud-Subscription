@@ -110,76 +110,76 @@
     --radius-window: 0px;
   }
 
-  /* Deep Midnight Blue Dark Mode */
+  /* Deep Midnight Blue Dark Mode (High Contrast) */
   .dark {
-    --background: 224 46% 6%;
-    --shell: 224 46% 6%;
-    --foreground: 210 25% 97%;
+    --background: 224 48% 5%;
+    --shell: 224 48% 5%;
+    --foreground: 210 25% 98%;
 
-    --card: 222 38% 10%;
-    --card-foreground: 210 25% 97%;
+    --card: 222 36% 11%;
+    --card-foreground: 210 25% 98%;
 
-    --popover: 222 38% 11%;
-    --popover-foreground: 210 25% 97%;
+    --popover: 222 36% 12%;
+    --popover-foreground: 210 25% 98%;
 
-    --primary: 221 83% 53%;
-    --primary-hover: 221 83% 47%;
+    --primary: 221 83% 55%;
+    --primary-hover: 221 83% 49%;
     --primary-foreground: 0 0% 100%;
-    --primary-subtle: 221 55% 18%;
-    --primary-subtle-foreground: 213 94% 84%;
-    --primary-border: 221 50% 28%;
+    --primary-subtle: 221 55% 20%;
+    --primary-subtle-foreground: 213 95% 86%;
+    --primary-border: 221 55% 34%;
 
-    --secondary: 222 30% 16%;
-    --secondary-foreground: 210 25% 96%;
+    --secondary: 222 28% 18%;
+    --secondary-foreground: 210 25% 98%;
 
-    --muted: 222 30% 15%;
-    --muted-foreground: 215 18% 65%;
+    --muted: 222 28% 17%;
+    --muted-foreground: 215 20% 74%;
 
-    --accent: 222 30% 17%;
-    --accent-foreground: 210 25% 97%;
+    --accent: 222 28% 20%;
+    --accent-foreground: 210 25% 98%;
 
-    --destructive: 0 72% 51%;
+    --destructive: 0 76% 55%;
     --destructive-foreground: 0 0% 100%;
-    --destructive-subtle: 0 45% 18%;
-    --destructive-subtle-foreground: 0 85% 82%;
-    --destructive-border: 0 45% 28%;
+    --destructive-subtle: 0 50% 20%;
+    --destructive-subtle-foreground: 0 90% 84%;
+    --destructive-border: 0 50% 34%;
 
-    --success: 152 69% 35%;
+    --success: 152 69% 40%;
     --success-foreground: 0 0% 100%;
-    --success-subtle: 152 40% 16%;
-    --success-subtle-foreground: 152 70% 78%;
-    --success-border: 152 38% 28%;
+    --success-subtle: 152 45% 18%;
+    --success-subtle-foreground: 152 75% 80%;
+    --success-border: 152 45% 32%;
 
-    --warning: 38 92% 45%;
+    --warning: 38 92% 50%;
     --warning-foreground: 0 0% 100%;
-    --warning-subtle: 38 40% 16%;
-    --warning-subtle-foreground: 45 90% 78%;
-    --warning-border: 38 38% 28%;
+    --warning-subtle: 38 45% 18%;
+    --warning-subtle-foreground: 45 92% 80%;
+    --warning-border: 38 45% 32%;
 
-    --info: 221 83% 53%;
+    --info: 221 83% 56%;
     --info-foreground: 0 0% 100%;
-    --info-subtle: 221 55% 18%;
-    --info-subtle-foreground: 213 94% 84%;
-    --info-border: 221 50% 28%;
+    --info-subtle: 221 55% 20%;
+    --info-subtle-foreground: 213 95% 86%;
+    --info-border: 221 55% 34%;
 
-    --border: 220 28% 18%;
-    --input: 220 26% 21%;
-    --ring: 221 83% 53%;
+    --border: 220 26% 22%;
+    --input: 220 26% 24%;
+    --ring: 221 83% 56%;
     --overlay: 224 50% 3%;
 
-    --sidebar-background: 224 44% 7%;
-    --sidebar-foreground: 210 22% 86%;
-    --sidebar-primary: 221 83% 53%;
+    --sidebar-background: 224 48% 5%;
+    --sidebar-foreground: 210 22% 90%;
+    --sidebar-primary: 221 83% 55%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 222 32% 14%;
+    --sidebar-accent: 222 30% 16%;
     --sidebar-accent-foreground: 210 25% 98%;
-    --sidebar-border: 220 28% 16%;
-    --sidebar-ring: 221 83% 53%;
+    --sidebar-border: 220 26% 20%;
+    --sidebar-ring: 221 83% 56%;
 
-    --canvas-glow: radial-gradient(950px circle at 15% 0%, hsl(221 90% 54% / 0.20), transparent 55%),
-      radial-gradient(800px circle at 85% 5%, hsl(245 80% 58% / 0.14), transparent 55%),
+    --canvas-glow: radial-gradient(950px circle at 15% 0%, hsl(221 90% 54% / 0.22), transparent 55%),
+      radial-gradient(800px circle at 85% 5%, hsl(245 80% 58% / 0.15), transparent 55%),
       radial-gradient(700px circle at 50% 60%, hsl(195 85% 45% / 0.08), transparent 65%);
-    --card-sheen: 222 36% 13%;
+    --card-sheen: 222 34% 15%;
 
     /* Chart & Gradient Tokens */
     --chart-1: 221 85% 58%;
@@ -204,15 +204,23 @@
     transition: background-color 0.25s ease, color 0.2s ease;
   }
 
-  /* Custom sleek scrollbar using dynamic accent color */
-  * {
-    scrollbar-width: thin;
-    scrollbar-color: hsl(var(--primary) / 0.35) transparent;
+  /* Custom sleek scrollbar using dynamic accent color (no arrow buttons) */
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: hsl(var(--primary) / 0.7) transparent;
+    }
   }
 
   *::-webkit-scrollbar {
-    width: 7px;
-    height: 7px;
+    width: 8px;
+    height: 8px;
+  }
+
+  *::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
   }
 
   *::-webkit-scrollbar-track {
@@ -220,14 +228,14 @@
   }
 
   *::-webkit-scrollbar-thumb {
-    background-color: hsl(var(--primary) / 0.3);
+    background-color: hsl(var(--primary) / 0.65);
     border-radius: 9999px;
     border: 2px solid transparent;
     background-clip: content-box;
   }
 
   *::-webkit-scrollbar-thumb:hover {
-    background-color: hsl(var(--primary) / 0.6);
+    background-color: hsl(var(--primary) / 0.9);
   }
 }
 

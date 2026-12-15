@@ -48,7 +48,7 @@ export function DataTable<T>({
     <div className={cn('overflow-hidden rounded-lg border bg-card shadow-sm', className)}>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-sm">
-          <thead className="border-b bg-muted/50">
+          <thead className="border-b bg-secondary/70 dark:bg-muted/80">
             <tr>
               {columns.map((col) => (
                 <th

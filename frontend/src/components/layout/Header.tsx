@@ -107,31 +107,40 @@ export function Header({
               )}
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-72">
-            <DropdownMenuLabel className="flex items-center justify-between">
-              <span>الإشعارات</span>
+          <DropdownMenuContent align="end" className="w-80 p-2">
+            <div className="flex items-center justify-between px-2.5 py-2">
+              <span className="text-sm font-bold text-foreground">الإشعارات</span>
               {unreadCount > 0 && (
-                <span className="rounded-full bg-primary-subtle px-2 py-0.5 text-xs font-semibold text-primary-subtle-foreground">
+                <span className="rounded-badge bg-primary-subtle px-2 py-0.5 text-xs font-semibold text-primary-subtle-foreground">
                   {unreadCount} جديد
                 </span>
               )}
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
+            </div>
+            <DropdownMenuSeparator className="my-1 bg-border/60" />
             {notifications.length === 0 ? (
-              <div className="px-3 py-4 text-center text-xs text-muted-foreground">
+              <div className="px-4 py-8 text-center text-xs text-muted-foreground">
                 لا توجد إشعارات حالياً
               </div>
             ) : (
-              notifications.map((n) => (
-                <DropdownMenuItem
-                  key={n.id}
-                  onClick={() => onNotificationClick?.(n.id)}
-                  className="flex flex-col items-start gap-0.5 py-2.5"
-                >
-                  <span className="text-xs font-semibold text-foreground">{n.title}</span>
-                  <span className="text-xs text-muted-foreground">{n.time}</span>
-                </DropdownMenuItem>
-              ))
+              <div className="space-y-1">
+                {notifications.map((n) => (
+                  <DropdownMenuItem
+                    key={n.id}
+                    onClick={() => onNotificationClick?.(n.id)}
+                    className="flex items-start gap-3 rounded-control px-2.5 py-2.5"
+                  >
+                    <span
+                      className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
+                        n.unread ? 'bg-primary' : 'bg-muted-foreground/30'
+                      }`}
+                    />
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <p className="text-[13px] font-semibold leading-snug text-foreground">{n.title}</p>
+                      <p className="text-xs text-muted-foreground">{n.time}</p>
+                    </div>
+                  </DropdownMenuItem>
+                ))}
+              </div>
             )}
           </DropdownMenuContent>
         </DropdownMenu>
@@ -153,21 +162,31 @@ export function Header({
               <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48">
-            <DropdownMenuLabel>حساب المستخدم</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => onProfileAction?.('profile')}>
-              <User className="h-4 w-4" />
-              <span>الملف الشخصي</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => onProfileAction?.('settings')}>
-              <Settings className="h-4 w-4" />
-              <span>إعدادات النظام</span>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
+          <DropdownMenuContent align="end" className="w-60 p-2">
+            <div className="flex items-center gap-3 px-2.5 py-2">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
+                {userName.slice(0, 1)}
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold text-foreground">{userName}</p>
+                <p className="truncate text-xs text-muted-foreground">{userRole}</p>
+              </div>
+            </div>
+            <DropdownMenuSeparator className="my-1.5 bg-border/60" />
+            <div className="space-y-0.5">
+              <DropdownMenuItem onClick={() => onProfileAction?.('profile')} className="rounded-control px-2.5 py-2">
+                <User className="h-4 w-4 text-muted-foreground" />
+                <span>الملف الشخصي</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => onProfileAction?.('settings')} className="rounded-control px-2.5 py-2">
+                <Settings className="h-4 w-4 text-muted-foreground" />
+                <span>إعدادات النظام</span>
+              </DropdownMenuItem>
+            </div>
+            <DropdownMenuSeparator className="my-1.5 bg-border/60" />
             <DropdownMenuItem
               onClick={() => onProfileAction?.('logout')}
-              className="text-destructive focus:bg-destructive-subtle focus:text-destructive-subtle-foreground"
+              className="rounded-control px-2.5 py-2 text-destructive focus:bg-destructive-subtle focus:text-destructive-subtle-foreground"
             >
               <LogOut className="h-4 w-4" />
               <span>تسجيل الخروج</span>
