@@ -115,7 +115,7 @@ export function ClientDetailsDrawer({
                   ),
                 },
                 {
-                  label: 'الحد الأقصى لأجهزة LAN الإضافية',
+                  label: 'الحد الأقصى لأجهزة LAN',
                   value: `${subscription.maxLanDevices} أجهزة`,
                 },
                 {
