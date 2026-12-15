@@ -10,7 +10,7 @@ export const DrawerTrigger = DialogPrimitive.Trigger;
 export const DrawerClose = DialogPrimitive.Close;
 
 const drawerVariants = cva(
-  'fixed z-50 flex flex-col gap-4 bg-card p-6 text-card-foreground shadow-xl transition-transform ease-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-200 data-[state=open]:duration-300',
+  'fixed z-50 flex flex-col gap-4 bg-card/90 p-6 text-card-foreground shadow-2xl backdrop-blur-xl transition-transform ease-out dark:bg-card/85 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-200 data-[state=open]:duration-300',
   {
     variants: {
       side: {

@@ -90,7 +90,7 @@ export function Sidebar({
             return (
               <div
                 key={item.id}
-                className="rounded-control border border-border/70 bg-card/75 p-2 shadow-2xs dark:bg-card/45"
+                className="rounded-control border border-border/75 bg-card/70 p-2 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.65)] backdrop-blur-md dark:border-white/[0.09] dark:bg-card/55 dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]"
               >
                 <button
                   type="button"
