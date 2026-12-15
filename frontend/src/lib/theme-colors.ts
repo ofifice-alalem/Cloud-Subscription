@@ -10,6 +10,8 @@ export interface AccentPreset {
   hex: string;
 }
 
+export const DEFAULT_ACCENT = '#2563eb';
+
 export const ACCENT_PRESETS: AccentPreset[] = [
   { id: 'blue', name: 'أزرق ملكي', hex: '#2563eb' },
   { id: 'indigo', name: 'نيلي عميق', hex: '#4f46e5' },

@@ -1,5 +1,6 @@
 import { Bell, ChevronDown, Cloud, LogOut, Menu, Moon, Search, Settings, Sun, User } from 'lucide-react';
 import { IconButton } from '@/components/ui/icon-button';
+import { Input } from '@/components/ui/input';
 import { useTheme } from '@/hooks/use-theme';
 import {
   DropdownMenu,
@@ -68,12 +69,12 @@ export function Header({
         {/* Integrated Search Input */}
         <div className="relative hidden max-w-xs flex-1 sm:block">
           <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <input
+          <Input
             type="search"
             aria-label={searchPlaceholder}
             placeholder={searchPlaceholder}
             onChange={(e) => onSearchChange?.(e.target.value)}
-            className="h-9 w-full rounded-md border border-input bg-background/70 pe-12 ps-9 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-9 bg-background/70 pe-12 ps-9"
           />
           <kbd className="pointer-events-none absolute end-2.5 top-1/2 hidden -translate-y-1/2 rounded border bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground md:inline-block">
             ⌘K

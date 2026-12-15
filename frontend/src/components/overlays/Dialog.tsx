@@ -41,7 +41,7 @@ export const DialogContent = React.forwardRef<
           (e.currentTarget as HTMLElement)?.focus({ preventScroll: true });
         }}
         className={cn(
-          'pointer-events-auto relative grid w-full max-w-md gap-5 rounded-card border border-border/80 bg-card/90 p-6 text-card-foreground shadow-[0_24px_60px_-15px_rgba(0,0,0,0.22)] ring-1 ring-white/50 backdrop-blur-xl outline-none dark:border-white/[0.12] dark:bg-card/85 dark:shadow-[0_24px_60px_-15px_rgba(0,0,0,0.7)] dark:ring-white/[0.08] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-[0.97] data-[state=open]:zoom-in-[0.97] data-[state=open]:duration-200 data-[state=closed]:duration-150',
+          'glass-modal pointer-events-auto relative grid w-full max-w-md gap-5 rounded-card p-6 outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-[0.97] data-[state=open]:zoom-in-[0.97] data-[state=open]:duration-200 data-[state=closed]:duration-150',
           className
         )}
         {...props}

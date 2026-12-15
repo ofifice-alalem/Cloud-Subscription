@@ -14,7 +14,7 @@ import { StatusBadge } from '@/components/data-display';
 import { FormField, Input, Switch } from '@/components/forms';
 import { Button } from '@/components/ui/button';
 import { useTheme, type VisualTheme } from '@/hooks/use-theme';
-import { ACCENT_PRESETS, generateAccentPalette } from '@/lib/theme-colors';
+import { ACCENT_PRESETS, DEFAULT_ACCENT, generateAccentPalette } from '@/lib/theme-colors';
 import { cn } from '@/lib/utils';
 
 const themeNavItems: NavItem[] = [
@@ -81,7 +81,7 @@ export function ThemesPage() {
               onClick={() => {
                 setVisualTheme('modern');
                 setTheme('light');
-                setAccentColor('#2563eb');
+                setAccentColor(DEFAULT_ACCENT);
               }}
             >
               إعادة الافتراضي

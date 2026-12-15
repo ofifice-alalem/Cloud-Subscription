@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { generateAccentPalette } from '@/lib/theme-colors';
+import { DEFAULT_ACCENT, generateAccentPalette } from '@/lib/theme-colors';
 
 export type Theme = 'light' | 'dark';
 export type VisualTheme = 'modern' | 'legacy';
@@ -7,7 +7,6 @@ export type VisualTheme = 'modern' | 'legacy';
 const COLOR_MODE_KEY = 'cloud-subscription-theme';
 const VISUAL_THEME_KEY = 'cloud-subscription-visual-theme';
 const ACCENT_COLOR_KEY = 'cloud-subscription-accent-color';
-const DEFAULT_ACCENT = '#2563eb';
 
 export function useTheme() {
   const [theme, setTheme] = React.useState<Theme>(() => {

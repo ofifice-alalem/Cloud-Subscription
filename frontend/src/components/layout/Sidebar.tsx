@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { ChevronDown, Cloud, PanelRightClose, PanelRightOpen, X } from 'lucide-react';
+import { IconButton } from '@/components/ui/icon-button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
@@ -90,7 +91,7 @@ export function Sidebar({
             return (
               <div
                 key={item.id}
-                className="rounded-control border border-border/75 bg-card/70 p-2 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.65)] backdrop-blur-md dark:border-white/[0.09] dark:bg-card/55 dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]"
+                className="glass-group rounded-control p-2"
               >
                 <button
                   type="button"
@@ -225,25 +226,19 @@ export function Sidebar({
           )}
 
           {onToggleCollapse && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  onClick={onToggleCollapse}
-                  aria-label={collapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية'}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground dark:hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-                >
-                  {collapsed ? (
-                    <PanelRightOpen className="h-4 w-4" />
-                  ) : (
-                    <PanelRightClose className="h-4 w-4" />
-                  )}
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="left">
-                {collapsed ? 'توسيع القائمة' : 'طي القائمة'}
-              </TooltipContent>
-            </Tooltip>
+            <IconButton
+              label={collapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية'}
+              tooltip={collapsed ? 'توسيع القائمة' : 'طي القائمة'}
+              variant="ghost"
+              size="sm"
+              onClick={onToggleCollapse}
+            >
+              {collapsed ? (
+                <PanelRightOpen className="h-4 w-4" />
+              ) : (
+                <PanelRightClose className="h-4 w-4" />
+              )}
+            </IconButton>
           )}
         </div>
         {renderNavItems(false)}
@@ -268,14 +263,9 @@ export function Sidebar({
                   <p className="text-xs text-muted-foreground">{brandSubtitle}</p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={onCloseMobile}
-                aria-label="إغلاق القائمة"
-                className="flex h-8 w-8 items-center justify-center rounded-control text-muted-foreground hover:bg-muted hover:text-foreground"
-              >
+              <IconButton label="إغلاق القائمة" variant="ghost" size="sm" onClick={onCloseMobile}>
                 <X className="h-4 w-4" />
-              </button>
+              </IconButton>
             </div>
             {renderNavItems(true)}
           </aside>
