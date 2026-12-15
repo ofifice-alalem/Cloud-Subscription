@@ -1,4 +1,4 @@
-import { Bell, ChevronDown, Cloud, LogOut, Menu, Moon, Settings, Sun, User } from 'lucide-react';
+import { Bell, ChevronDown, Cloud, LogOut, Menu, Moon, Search, Settings, Sun, User } from 'lucide-react';
 import { IconButton } from '@/components/ui/icon-button';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -20,6 +20,8 @@ export interface NotificationItem {
 export interface HeaderProps {
   onOpenMobileMenu?: () => void;
   brandTitle?: string;
+  searchPlaceholder?: string;
+  onSearchChange?: (value: string) => void;
   userName?: string;
   userRole?: string;
   notifications?: NotificationItem[];
@@ -30,6 +32,8 @@ export interface HeaderProps {
 export function Header({
   onOpenMobileMenu,
   brandTitle = 'بوابة إدارة الاشتراكات',
+  searchPlaceholder = 'بحث سريع...',
+  onSearchChange,
   userName = 'أحمد المنصور',
   userRole = 'مدير النظام',
   notifications = [],
@@ -40,8 +44,8 @@ export function Header({
   const unreadCount = notifications.filter((n) => n.unread).length;
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b bg-card/95 px-4 backdrop-blur sm:px-6">
-      <div className="flex items-center gap-3">
+    <header className="z-30 flex h-16 shrink-0 items-center justify-between gap-4 bg-shell px-4 sm:px-6">
+      <div className="flex flex-1 items-center gap-3">
         {onOpenMobileMenu && (
           <IconButton
             label="فتح القائمة الجانبية"
@@ -61,9 +65,20 @@ export function Header({
           <span className="text-sm font-bold text-foreground">{brandTitle}</span>
         </div>
 
-        <span className="hidden text-sm font-medium text-muted-foreground lg:inline">
-          {brandTitle}
-        </span>
+        {/* Integrated Search Input */}
+        <div className="relative hidden max-w-xs flex-1 sm:block">
+          <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="search"
+            aria-label={searchPlaceholder}
+            placeholder={searchPlaceholder}
+            onChange={(e) => onSearchChange?.(e.target.value)}
+            className="h-9 w-full rounded-md border border-input bg-background/70 pe-12 ps-9 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+          <kbd className="pointer-events-none absolute end-2.5 top-1/2 hidden -translate-y-1/2 rounded border bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground md:inline-block">
+            ⌘K
+          </kbd>
+        </div>
       </div>
 
       <div className="flex items-center gap-2">
@@ -88,7 +103,7 @@ export function Header({
             >
               <Bell className="h-4 w-4" />
               {unreadCount > 0 && (
-                <span className="absolute end-1.5 top-1.5 flex h-2 w-2 rounded-full bg-primary" />
+                <span className="absolute end-2 top-2 flex h-2 w-2 rounded-full bg-primary" />
               )}
             </button>
           </DropdownMenuTrigger>
@@ -96,7 +111,7 @@ export function Header({
             <DropdownMenuLabel className="flex items-center justify-between">
               <span>الإشعارات</span>
               {unreadCount > 0 && (
-                <span className="rounded-full bg-primary-subtle px-2 py-0.5 text-[11px] font-semibold text-primary-subtle-foreground">
+                <span className="rounded-full bg-primary-subtle px-2 py-0.5 text-xs font-semibold text-primary-subtle-foreground">
                   {unreadCount} جديد
                 </span>
               )}
@@ -114,7 +129,7 @@ export function Header({
                   className="flex flex-col items-start gap-0.5 py-2.5"
                 >
                   <span className="text-xs font-semibold text-foreground">{n.title}</span>
-                  <span className="text-[11px] text-muted-foreground">{n.time}</span>
+                  <span className="text-xs text-muted-foreground">{n.time}</span>
                 </DropdownMenuItem>
               ))
             )}
@@ -126,14 +141,14 @@ export function Header({
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="flex items-center gap-2.5 rounded-md border bg-card px-2.5 py-1.5 text-start transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex items-center gap-2.5 rounded-md border bg-card/80 px-2.5 py-1.5 text-start transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary-subtle text-xs font-bold text-primary-subtle-foreground">
+              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
                 {userName.slice(0, 1)}
               </div>
               <div className="hidden text-start sm:block">
                 <p className="text-xs font-bold leading-none text-foreground">{userName}</p>
-                <p className="mt-0.5 text-[11px] leading-none text-muted-foreground">{userRole}</p>
+                <p className="mt-1 text-xs leading-none text-muted-foreground">{userRole}</p>
               </div>
               <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
             </button>

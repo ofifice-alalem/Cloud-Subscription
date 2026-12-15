@@ -1,14 +1,16 @@
 import * as React from 'react';
 import { ChevronDown, ChevronLeft, Cloud, PanelRightClose, PanelRightOpen, X } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
 export interface NavItem {
   id: string;
   label: string;
   icon: React.ReactNode;
+  section?: string;
   href?: string;
   badge?: string;
-  children?: Omit<NavItem, 'children'>[];
+  children?: Omit<NavItem, 'children' | 'section'>[];
 }
 
 export interface SidebarProps {
@@ -40,142 +42,199 @@ export function Sidebar({
     setExpandedGroups((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const renderNavItems = (isMobile: boolean) => (
-    <nav aria-label="القائمة الجانبية" className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-      {items.map((item) => {
-        const hasChildren = Boolean(item.children?.length);
-        const isGroupExpanded = expandedGroups[item.id] ?? item.children?.some((c) => c.id === activeId);
-        const isActive = item.id === activeId;
+  const renderNavItems = (isMobile: boolean) => {
+    const isMini = collapsed && !isMobile;
 
-        if (hasChildren) {
-          return (
-            <div key={item.id} className="space-y-1">
-              <button
-                type="button"
-                onClick={() => toggleGroup(item.id)}
-                aria-expanded={isGroupExpanded}
-                className={cn(
-                  'flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
-                  collapsed && !isMobile && 'justify-center px-2'
-                )}
-              >
-                <span className="flex items-center gap-2.5">
-                  <span className="shrink-0">{item.icon}</span>
-                  {(!collapsed || isMobile) && <span>{item.label}</span>}
-                </span>
-                {(!collapsed || isMobile) &&
-                  (isGroupExpanded ? (
-                    <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
-                  ) : (
-                    <ChevronLeft className="h-4 w-4 shrink-0 text-muted-foreground" />
-                  ))}
-              </button>
+    return (
+      <nav aria-label="القائمة الجانبية" className="flex-1 space-y-3 overflow-y-auto px-3 py-4">
+        {items.map((item) => {
+          const hasChildren = Boolean(item.children?.length);
+          const isGroupExpanded =
+            expandedGroups[item.id] ?? true;
+          const isActive = item.id === activeId;
 
-              {isGroupExpanded && (!collapsed || isMobile) && (
-                <div className="space-y-1 border-s border-sidebar-border ps-3 ms-4">
+          if (hasChildren) {
+            if (isMini) {
+              return (
+                <div key={item.id} className="space-y-2 border-t border-border/60 pt-2">
                   {item.children!.map((child) => {
                     const isChildActive = child.id === activeId;
                     return (
-                      <button
-                        key={child.id}
-                        type="button"
-                        onClick={() => {
-                          onSelect?.(child.id);
-                          if (isMobile) onCloseMobile?.();
-                        }}
-                        className={cn(
-                          'flex w-full items-center justify-between gap-2 rounded-md px-3 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
-                          isChildActive
-                            ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground'
-                            : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground'
-                        )}
-                      >
-                        <span className="flex items-center gap-2">
-                          {child.icon}
-                          <span>{child.label}</span>
-                        </span>
-                      </button>
+                      <Tooltip key={child.id}>
+                        <TooltipTrigger asChild>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onSelect?.(child.id);
+                              if (isMobile) onCloseMobile?.();
+                            }}
+                            aria-label={child.label}
+                            className={cn(
+                              'mx-auto flex h-10 w-10 items-center justify-center rounded-control transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+                              isChildActive
+                                ? 'bg-sidebar-primary text-sidebar-primary-foreground shadow-xs'
+                                : 'text-sidebar-foreground hover:bg-foreground/[0.05] dark:hover:bg-white/[0.06]'
+                            )}
+                          >
+                            {child.icon}
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent side="left">{child.label}</TooltipContent>
+                      </Tooltip>
                     );
                   })}
                 </div>
-              )}
-            </div>
-          );
-        }
+              );
+            }
 
-        return (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => {
-              onSelect?.(item.id);
-              if (isMobile) onCloseMobile?.();
-            }}
-            title={collapsed && !isMobile ? item.label : undefined}
-            className={cn(
-              'flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
-              isActive
-                ? 'bg-sidebar-primary font-semibold text-sidebar-primary-foreground shadow-sm'
-                : 'font-medium text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
-              collapsed && !isMobile && 'justify-center px-2'
-            )}
-          >
-            <span className="flex items-center gap-2.5">
-              <span className="shrink-0">{item.icon}</span>
-              {(!collapsed || isMobile) && <span>{item.label}</span>}
-            </span>
-            {item.badge && (!collapsed || isMobile) && (
-              <span
-                className={cn(
-                  'rounded-full px-2 py-0.5 text-[11px] font-semibold',
-                  isActive
-                    ? 'bg-primary-foreground/20 text-primary-foreground'
-                    : 'bg-primary-subtle text-primary-subtle-foreground'
-                )}
+            return (
+              <div
+                key={item.id}
+                className="rounded-control border border-border/70 bg-card/75 p-2 shadow-2xs dark:bg-card/45"
               >
-                {item.badge}
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(item.id)}
+                  aria-expanded={isGroupExpanded}
+                  className="flex w-full items-center justify-between gap-2 rounded-control px-2.5 py-2 text-xs font-bold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                >
+                  <span>{item.label}</span>
+                  {isGroupExpanded ? (
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+                  ) : (
+                    <ChevronLeft className="h-3.5 w-3.5 shrink-0" />
+                  )}
+                </button>
+
+                {isGroupExpanded && (
+                  <div className="mt-1 space-y-1">
+                    {item.children!.map((child) => {
+                      const isChildActive = child.id === activeId;
+                      return (
+                        <button
+                          key={child.id}
+                          type="button"
+                          onClick={() => {
+                            onSelect?.(child.id);
+                            if (isMobile) onCloseMobile?.();
+                          }}
+                          className={cn(
+                            'flex w-full items-center justify-between gap-3 rounded-control px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+                            isChildActive
+                              ? 'bg-sidebar-primary font-semibold text-sidebar-primary-foreground shadow-xs'
+                              : 'font-medium text-sidebar-foreground hover:bg-foreground/[0.05] dark:hover:bg-white/[0.06]'
+                          )}
+                        >
+                          <span className="flex items-center gap-3">
+                            <span className="shrink-0">{child.icon}</span>
+                            <span>{child.label}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          }
+
+          const navButton = (
+            <button
+              type="button"
+              onClick={() => {
+                onSelect?.(item.id);
+                if (isMobile) onCloseMobile?.();
+              }}
+              aria-label={isMini ? item.label : undefined}
+              className={cn(
+                'flex items-center gap-3 rounded-control text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+                isMini
+                  ? 'mx-auto h-10 w-10 justify-center px-0'
+                  : 'w-full justify-between border border-border/70 bg-card/75 px-3.5 py-2.5 dark:bg-card/45',
+                isActive
+                  ? 'border-transparent bg-sidebar-primary font-semibold text-sidebar-primary-foreground shadow-xs'
+                  : 'font-medium text-sidebar-foreground hover:bg-foreground/[0.05] dark:hover:bg-white/[0.06]'
+              )}
+            >
+              <span className="flex items-center gap-3">
+                <span className="shrink-0">{item.icon}</span>
+                {!isMini && <span>{item.label}</span>}
               </span>
-            )}
-          </button>
-        );
-      })}
-    </nav>
-  );
+              {item.badge && !isMini && (
+                <span
+                  className={cn(
+                    'rounded-badge px-2 py-0.5 text-xs font-semibold',
+                    isActive
+                      ? 'bg-primary-foreground/20 text-primary-foreground'
+                      : 'bg-primary-subtle text-primary-subtle-foreground'
+                  )}
+                >
+                  {item.badge}
+                </span>
+              )}
+            </button>
+          );
+
+          return isMini ? (
+            <Tooltip key={item.id}>
+              <TooltipTrigger asChild>{navButton}</TooltipTrigger>
+              <TooltipContent side="left">{item.label}</TooltipContent>
+            </Tooltip>
+          ) : (
+            <React.Fragment key={item.id}>{navButton}</React.Fragment>
+          );
+        })}
+      </nav>
+    );
+  };
 
   return (
     <>
       {/* Desktop Sidebar */}
       <aside
         className={cn(
-          'hidden h-screen shrink-0 flex-col border-e border-sidebar-border bg-sidebar transition-all duration-200 lg:sticky lg:top-0 lg:flex',
-          collapsed ? 'w-[72px]' : 'w-64'
+          'hidden h-full shrink-0 flex-col bg-shell transition-all duration-200 lg:flex',
+          collapsed ? 'w-[72px]' : 'w-60'
         )}
       >
-        <div className="flex h-16 items-center justify-between border-b border-sidebar-border px-4">
-          <div className={cn('flex items-center gap-2.5 overflow-hidden', collapsed && 'justify-center')}>
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
-              <Cloud className="h-5 w-5" />
-            </div>
-            {!collapsed && (
+        <div
+          className={cn(
+            'flex h-16 items-center px-4',
+            collapsed ? 'justify-center px-2' : 'justify-between'
+          )}
+        >
+          {!collapsed && (
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-primary text-primary-foreground shadow-xs">
+                <Cloud className="h-5 w-5" />
+              </div>
               <div className="min-w-0">
                 <p className="truncate text-sm font-bold text-foreground">{brandName}</p>
-                <p className="truncate text-[11px] text-muted-foreground">{brandSubtitle}</p>
+                <p className="truncate text-xs text-muted-foreground">{brandSubtitle}</p>
               </div>
-            )}
-          </div>
+            </div>
+          )}
+
           {onToggleCollapse && (
-            <button
-              type="button"
-              onClick={onToggleCollapse}
-              aria-label={collapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية'}
-              className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-            >
-              {collapsed ? (
-                <PanelRightOpen className="h-4 w-4" />
-              ) : (
-                <PanelRightClose className="h-4 w-4" />
-              )}
-            </button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  onClick={onToggleCollapse}
+                  aria-label={collapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية'}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground dark:hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                >
+                  {collapsed ? (
+                    <PanelRightOpen className="h-4 w-4" />
+                  ) : (
+                    <PanelRightClose className="h-4 w-4" />
+                  )}
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="left">
+                {collapsed ? 'توسيع القائمة' : 'طي القائمة'}
+              </TooltipContent>
+            </Tooltip>
           )}
         </div>
         {renderNavItems(false)}
@@ -187,26 +246,26 @@ export function Sidebar({
           <div
             aria-hidden="true"
             onClick={onCloseMobile}
-            className="fixed inset-0 bg-foreground/40 backdrop-blur-[1px]"
+            className="fixed inset-0 bg-overlay/55 backdrop-blur-[2px]"
           />
-          <aside className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-e border-sidebar-border bg-sidebar shadow-xl">
-            <div className="flex h-16 items-center justify-between border-b border-sidebar-border px-4">
+          <aside className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-e border-sidebar-border bg-shell shadow-xl">
+            <div className="flex h-16 items-center justify-between px-4">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                <div className="flex h-9 w-9 items-center justify-center rounded-control bg-primary text-primary-foreground">
                   <Cloud className="h-5 w-5" />
                 </div>
                 <div>
                   <p className="text-sm font-bold text-foreground">{brandName}</p>
-                  <p className="text-[11px] text-muted-foreground">{brandSubtitle}</p>
+                  <p className="text-xs text-muted-foreground">{brandSubtitle}</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={onCloseMobile}
                 aria-label="إغلاق القائمة"
-                className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="flex h-8 w-8 items-center justify-center rounded-control text-muted-foreground hover:bg-muted hover:text-foreground"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
             {renderNavItems(true)}

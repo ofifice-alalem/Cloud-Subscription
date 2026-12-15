@@ -28,7 +28,7 @@ export function AppLayout({
   const [mobileOpen, setMobileOpen] = React.useState(false);
 
   return (
-    <div className="flex min-h-screen bg-background text-foreground">
+    <div className="flex h-screen overflow-hidden bg-shell text-foreground">
       <Sidebar
         items={navItems}
         activeId={activeNavId}
@@ -38,7 +38,7 @@ export function AppLayout({
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}
       />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <Header
           brandTitle={brandTitle}
           notifications={notifications}

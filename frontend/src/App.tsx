@@ -3,14 +3,22 @@ import { Toaster } from '@/components/ui/toaster';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ComponentsShowcase } from '@/pages/ComponentsShowcase';
+import { ThemesPage } from '@/pages/ThemesPage';
+import { useTheme } from '@/hooks/use-theme';
 
 export function App() {
-  const isComponentsRoute =
-    typeof window !== 'undefined' && window.location.pathname.startsWith('/components');
+  // Initialize persisted theme, visual theme, and accent palette on app boot
+  useTheme();
+
+  const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
+  const isComponentsRoute = pathname.startsWith('/components');
+  const isThemesRoute = pathname.startsWith('/themes');
 
   return (
     <TooltipProvider delayDuration={200}>
-      {isComponentsRoute ? (
+      {isThemesRoute ? (
+        <ThemesPage />
+      ) : isComponentsRoute ? (
         <ComponentsShowcase />
       ) : (
         <main className="flex min-h-screen items-center justify-center bg-background p-6">
@@ -18,12 +26,15 @@ export function App() {
             <CardHeader>
               <CardTitle className="text-2xl">نظام إدارة الاشتراكات السحابية</CardTitle>
               <CardDescription>
-                تم تجهيز نظام التصميم الموحد للواجهة الأمامية مع دعم اللغة العربية وRTL وخط Tajawal.
+                تم تجهيز نظام التصميم الموحد للواجهة الأمامية مع دعم الثيمات والألوان التلقائية والاتجاه RTL.
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap items-center gap-3">
               <Button asChild>
-                <a href="/components">استعراض مكتبة المكونات (/components)</a>
+                <a href="/components">معرض المكونات (/components)</a>
+              </Button>
+              <Button variant="soft" asChild>
+                <a href="/themes">الثيمات والألوان (/themes)</a>
               </Button>
             </CardContent>
           </Card>

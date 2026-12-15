@@ -1,24 +1,23 @@
 import * as React from 'react';
 import {
-  Activity,
-  Bell,
   Check,
+  ChevronDown,
+  CreditCard,
   Database,
   FileText,
-  FolderKanban,
   Layers,
   LayoutGrid,
   MoreHorizontal,
+  Palette,
   Plus,
   RefreshCw,
-  Server,
   Settings,
   ShieldCheck,
   SlidersHorizontal,
   Trash2,
 } from 'lucide-react';
 import { AppLayout, PageHeader, type NavItem, type NotificationItem } from '@/components/layout';
-import { ContentCard, InfoCard, StatCard, SummaryCard } from '@/components/cards';
+import { ContentCard, InfoCard, SummaryCard } from '@/components/cards';
 import {
   DataTable,
   EmptyState,
@@ -68,6 +67,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { IconButton } from '@/components/ui/icon-button';
 import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
 
 interface SampleRecord {
   id: string;
@@ -87,18 +87,26 @@ const sampleRows: SampleRecord[] = [
 const navItems: NavItem[] = [
   { id: 'overview', label: 'نظرة عامة', icon: <LayoutGrid className="h-4 w-4" /> },
   {
-    id: 'ui-groups',
+    id: 'ui-group',
     label: 'مكونات الواجهة',
     icon: <Layers className="h-4 w-4" />,
     children: [
-      { id: 'buttons', label: 'الأزرار والتنبيهات', icon: <SlidersHorizontal className="h-3.5 w-3.5" /> },
-      { id: 'cards', label: 'البطاقات', icon: <FolderKanban className="h-3.5 w-3.5" /> },
-      { id: 'tables', label: 'الجداول والحالات', icon: <Database className="h-3.5 w-3.5" /> },
-      { id: 'forms', label: 'النماذج والنوافذ', icon: <FileText className="h-3.5 w-3.5" /> },
+      { id: 'cards', label: 'البطاقات والرسوم', icon: <CreditCard className="h-4 w-4" /> },
+      { id: 'buttons', label: 'الأزرار والتنبيهات', icon: <SlidersHorizontal className="h-4 w-4" /> },
+      { id: 'tables', label: 'الجداول والحالات', icon: <Database className="h-4 w-4" /> },
+      { id: 'forms', label: 'النماذج والنوافذ', icon: <FileText className="h-4 w-4" /> },
     ],
   },
-  { id: 'security', label: 'الأمان والصلاحيات', icon: <ShieldCheck className="h-4 w-4" /> },
-  { id: 'settings', label: 'إعدادات النظام', icon: <Settings className="h-4 w-4" /> },
+  {
+    id: 'system-group',
+    label: 'النظام والمظهر',
+    icon: <Settings className="h-4 w-4" />,
+    children: [
+      { id: 'security', label: 'الأمان والصلاحيات', icon: <ShieldCheck className="h-4 w-4" /> },
+      { id: 'themes', label: 'الثيمات والألوان', icon: <Palette className="h-4 w-4" /> },
+      { id: 'settings', label: 'إعدادات النظام', icon: <Settings className="h-4 w-4" /> },
+    ],
+  },
 ];
 
 const sampleNotifications: NotificationItem[] = [
@@ -106,9 +114,49 @@ const sampleNotifications: NotificationItem[] = [
   { id: '2', title: 'اكتمال فحص الجاهزية للواجهة', time: 'منذ ساعة', unread: false },
 ];
 
+const kpiStrip = [
+  { label: 'نمو الإيرادات', value: '12,220.64', delta: '+22.2%', positive: true, period: 'آخر 30 يوم' },
+  { label: 'الرصيد الجاري', value: '52,340.64', delta: '+22.2%', positive: true, period: 'آخر 30 يوم' },
+  { label: 'الرسوم المحصلة', value: '13,000.00', delta: '-12.2%', positive: false, period: 'آخر 30 يوم' },
+  { label: 'معدل الاسترجاع', value: '27,650.00', delta: '+22.2%', positive: true, period: 'آخر 30 يوم' },
+];
+
+const weeklyBars = [
+  { day: 'السبت', value: 26 },
+  { day: 'الأحد', value: 58 },
+  { day: 'الإثنين', value: 84, active: true, badge: '15K' },
+  { day: 'الثلاثاء', value: 44 },
+  { day: 'الأربعاء', value: 30 },
+  { day: 'الخميس', value: 58 },
+  { day: 'الجمعة', value: 94 },
+];
+
+const topUnits = [
+  { name: 'مركز البيانات الرئيسي', email: 'core@cloud.example', amount: '430,871', initials: 'م ر' },
+  { name: 'بوابة الخدمات الموحدة', email: 'gateway@cloud.example', amount: '361,253', initials: 'ب خ' },
+  { name: 'منصة الفوترة الذكية', email: 'billing@cloud.example', amount: '297,105', initials: 'م ف' },
+  { name: 'وحدة التحقق السحابية', email: 'auth@cloud.example', amount: '12,893', initials: 'و ت' },
+];
+
+const currencyRows = [
+  { code: 'USD', amount: '$10,180.00' },
+  { code: 'EUR', amount: '€59,609.00' },
+  { code: 'GBP', amount: '£15,043.00' },
+  { code: 'LYD', amount: '33,180.00 د.ل' },
+  { code: 'SAR', amount: '98,110.00 ر.س' },
+];
+
+const viewTabs = [
+  { id: 'overview', label: 'نظرة عامة', icon: <LayoutGrid className="h-3.5 w-3.5" /> },
+  { id: 'cards', label: 'البطاقات', icon: <CreditCard className="h-3.5 w-3.5" /> },
+  { id: 'buttons', label: 'الأزرار والتنبيهات', icon: <SlidersHorizontal className="h-3.5 w-3.5" /> },
+  { id: 'tables', label: 'الجداول والنماذج', icon: <Database className="h-3.5 w-3.5" /> },
+] as const;
+
 export function ComponentsShowcase() {
   const { toast } = useToast();
   const [activeNav, setActiveNav] = React.useState('overview');
+  const [activeTab, setActiveTab] = React.useState<(typeof viewTabs)[number]['id']>('overview');
   const [page, setPage] = React.useState(1);
   const [tableView, setTableView] = React.useState<'data' | 'loading' | 'empty'>('data');
   const [confirmOpen, setConfirmOpen] = React.useState(false);
@@ -135,7 +183,7 @@ export function ComponentsShowcase() {
               <MoreHorizontal className="h-4 w-4" />
             </IconButton>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
+          <DropdownMenuContent align="end" sideOffset={6}>
             <DropdownMenuLabel>خيارات السجل</DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => toast({ title: `معاينة ${row.name}`, variant: 'info' })}>
@@ -158,20 +206,21 @@ export function ComponentsShowcase() {
       navItems={navItems}
       activeNavId={activeNav}
       onSelectNav={(id) => {
+        if (id === 'themes') {
+          window.location.href = '/themes';
+          return;
+        }
         setActiveNav(id);
-        const el = document.getElementById(id);
-        if (el) el.scrollIntoView({ behavior: 'smooth' });
+        document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
       }}
       notifications={sampleNotifications}
       onNotificationClick={() => toast({ title: 'تم فتح الإشعار', variant: 'info' })}
-      onProfileAction={(action) =>
-        toast({ title: `تم اختيار: ${action}`, variant: 'default' })
-      }
+      onProfileAction={(action) => toast({ title: `تم اختيار: ${action}`, variant: 'default' })}
       brandTitle="معرض مكونات نظام التصميم"
     >
       <PageHeader
-        title="مكتبة مكونات الواجهة (Design System)"
-        description="معرض تفاعلي للمكونات المعيارية القابلة لإعادة الاستخدام مع دعم كامل للغة العربية والاتجاه RTL."
+        title="مكتبة مكونات الواجهة"
+        description="توزيع معياري نظيف مستوحى من لوحات التحكم الحديثة مع دعم RTL والثيمات المتعددة."
         actions={
           <>
             <Button
@@ -179,49 +228,260 @@ export function ComponentsShowcase() {
               startIcon={<Layers className="h-4 w-4" />}
               onClick={() => setDrawerOpen(true)}
             >
-              فتح اللوحة الجانبية (Drawer)
+              اللوحة الجانبية
             </Button>
             <Button startIcon={<Plus className="h-4 w-4" />} onClick={() => setModalOpen(true)}>
-              فتح نافذة حوار
+              نافذة حوار
             </Button>
           </>
         }
       />
 
-      {/* 1. Cards */}
-      <section id="cards" className="space-y-4">
-        <h2 className="text-lg font-bold text-foreground">1. البطاقات (Cards)</h2>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard
-            label="العقد النشطة"
-            value="128"
-            icon={<Server className="h-5 w-5" />}
-            trend={{ value: '+12%', tone: 'positive' }}
-            description="مقارنة بالشهر الماضي"
-          />
-          <StatCard
-            label="معدل الاستجابة"
-            value="99.9%"
-            icon={<Activity className="h-5 w-5" />}
-            trend={{ value: 'مستقر', tone: 'neutral' }}
-            description="آخر 24 ساعة"
-          />
-          <StatCard
-            label="تنبيهات النظام"
-            value="3"
-            icon={<Bell className="h-5 w-5" />}
-            trend={{ value: '-2', tone: 'positive' }}
-            description="بانتظار المراجعة"
-          />
-          <StatCard
-            label="أخطاء حرجة"
-            value="0"
-            icon={<ShieldCheck className="h-5 w-5" />}
-            trend={{ value: 'آمن', tone: 'positive' }}
-            description="جميع الخدمات تعمل"
-          />
+      {/* Sub-navigation Tab Strip */}
+      <div className="inline-flex flex-wrap items-center gap-1 rounded-control border bg-muted/60 p-1">
+        {viewTabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => {
+              setActiveTab(tab.id);
+              document.getElementById(tab.id)?.scrollIntoView({ behavior: 'smooth' });
+            }}
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-control px-3 py-1.5 text-[13px] font-medium transition-all',
+              activeTab === tab.id
+                ? 'bg-card text-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground'
+            )}
+          >
+            {tab.icon}
+            <span>{tab.label}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* Unified MonRize-style 3-Row Bento Grid (sits directly on the unified MainContent surface) */}
+      <section id="overview" className="scroll-mt-20 overflow-hidden rounded-control border border-border">
+        {/* Row 1: 4-Column Hairline KPI Strip */}
+        <div className="grid grid-cols-1 divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-x-reverse lg:grid-cols-4 lg:divide-y-0">
+          {kpiStrip.map((kpi) => (
+            <div key={kpi.label} className="p-6">
+              <p className="text-sm font-medium text-muted-foreground">{kpi.label}</p>
+              <p className="mt-2.5 text-3xl font-bold tracking-tight text-foreground tabular-nums">
+                {kpi.value}
+              </p>
+              <div className="mt-3 flex items-center gap-2 text-sm">
+                <span
+                  className={cn(
+                    'font-semibold tabular-nums',
+                    kpi.positive ? 'text-success-subtle-foreground' : 'text-destructive-subtle-foreground'
+                  )}
+                >
+                  {kpi.delta}
+                </span>
+                <span className="text-muted-foreground">· {kpi.period}</span>
+              </div>
+            </div>
+          ))}
         </div>
 
+        {/* Row 2: 2-Column Equal Chart Row */}
+        <div className="grid divide-y divide-border border-t border-border lg:grid-cols-2 lg:divide-x lg:divide-x-reverse lg:divide-y-0">
+          {/* Dual-Line Chart */}
+          <div className="p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[13px] font-medium text-muted-foreground">إجمالي المعاملات</p>
+                <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">7,720.64</p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-control border bg-background/70 px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                آخر 7 أيام
+                <ChevronDown className="h-3.5 w-3.5" />
+              </span>
+            </div>
+
+            <div className="mt-5 flex gap-3">
+              <div className="flex flex-col justify-between pb-6 text-[11px] tabular-nums text-muted-foreground">
+                <span>20k</span>
+                <span>15k</span>
+                <span>10k</span>
+                <span>5k</span>
+                <span>0</span>
+              </div>
+              <div className="flex-1">
+                <svg viewBox="0 0 360 140" className="h-40 w-full overflow-visible">
+                  {[12, 42, 72, 102, 132].map((y) => (
+                    <line
+                      key={y}
+                      x1="0"
+                      y1={y}
+                      x2="360"
+                      y2={y}
+                      stroke="hsl(var(--border))"
+                      strokeDasharray="3 3"
+                    />
+                  ))}
+                  <polyline
+                    fill="none"
+                    stroke="hsl(var(--chart-4))"
+                    strokeWidth="1.4"
+                    strokeDasharray="3 3"
+                    strokeOpacity="0.65"
+                    points="0,108 60,56 120,76 180,88 240,56 300,98 360,24"
+                  />
+                  <polyline
+                    fill="none"
+                    stroke="hsl(var(--primary))"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    points="0,122 60,114 120,62 180,65 240,46 300,72 360,34"
+                  />
+                </svg>
+                <div className="mt-2 flex justify-between text-xs text-muted-foreground">
+                  {weeklyBars.map((b) => (
+                    <span key={b.day}>{b.day}</span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Highlighted Bar Chart */}
+          <div className="p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[13px] font-medium text-muted-foreground">نمو الإيرادات</p>
+                <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">12,220.64</p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-control border bg-background/70 px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                آخر 7 أيام
+                <ChevronDown className="h-3.5 w-3.5" />
+              </span>
+            </div>
+
+            <div className="mt-5 flex gap-3">
+              <div className="flex flex-col justify-between pb-6 text-[11px] tabular-nums text-muted-foreground">
+                <span>20k</span>
+                <span>15k</span>
+                <span>10k</span>
+                <span>5k</span>
+                <span>0</span>
+              </div>
+              <div className="flex flex-1 flex-col justify-end">
+                <div className="flex h-40 items-end justify-between gap-2.5 border-b border-dashed border-border pb-0">
+                  {weeklyBars.map((bar) => (
+                    <div key={bar.day} className="relative flex h-full flex-1 flex-col items-center justify-end">
+                      {bar.active && (
+                        <div className="mb-1.5 rounded-control border bg-card px-2 py-0.5 text-center shadow-sm">
+                          <p className="text-[10px] text-muted-foreground">{bar.day}</p>
+                          <p className="text-xs font-bold tabular-nums text-foreground">{bar.badge}</p>
+                        </div>
+                      )}
+                      <div
+                        style={{ height: `${bar.value}%` }}
+                        className={cn(
+                          'w-full rounded-t-md transition-colors',
+                          bar.active ? 'bg-primary' : 'bg-muted hover:bg-primary/35'
+                        )}
+                      />
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-2 flex justify-between text-xs text-muted-foreground">
+                  {weeklyBars.map((b) => (
+                    <span key={b.day} className={b.active ? 'font-bold text-foreground' : undefined}>
+                      {b.day}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Row 3: 3-Column Bottom Grid (Payouts/Status | Top Units | Currency Breakdown) */}
+        <div className="grid divide-y divide-border border-t border-border lg:grid-cols-12 lg:divide-x lg:divide-x-reverse lg:divide-y-0">
+          {/* Column 1: Planned & Segmented Count */}
+          <div className="flex flex-col justify-between divide-y divide-border lg:col-span-4">
+            <div className="p-5">
+              <p className="text-[13px] font-medium text-muted-foreground">الدفعات المجدولة</p>
+              <p className="mt-2 text-2xl font-bold tabular-nums text-foreground">56,980.00</p>
+              <p className="mt-1 text-xs text-muted-foreground">إجمالي الدفعات المستقبلية المخططة</p>
+            </div>
+
+            <div className="p-5">
+              <p className="text-[13px] font-medium text-muted-foreground">توزيع العمليات</p>
+              <div className="mt-3 flex h-3.5 w-full overflow-hidden rounded-full bg-muted">
+                <div className="h-full w-[72%] bg-success" />
+                <div className="h-full w-[28%] bg-destructive" />
+              </div>
+              <div className="mt-4 grid grid-cols-2 divide-x divide-x-reverse divide-border text-xs">
+                <div className="pe-3">
+                  <div className="flex items-center gap-1.5 text-muted-foreground">
+                    <span className="h-2.5 w-1.5 rounded-full bg-success" />
+                    <span>ناجحة</span>
+                  </div>
+                  <p className="mt-1 text-sm font-bold tabular-nums text-foreground">19,465.00</p>
+                </div>
+                <div className="ps-3">
+                  <div className="flex items-center gap-1.5 text-muted-foreground">
+                    <span className="h-2.5 w-1.5 rounded-full bg-destructive" />
+                    <span>متعثرة</span>
+                  </div>
+                  <p className="mt-1 text-sm font-bold tabular-nums text-foreground">946.00</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Column 2: Top Units List */}
+          <div className="p-5 lg:col-span-4">
+            <p className="text-[13px] font-medium text-muted-foreground">أبرز الوحدات النشطة</p>
+            <div className="mt-4 space-y-3.5">
+              {topUnits.map((unit) => (
+                <div key={unit.email} className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-subtle text-xs font-bold text-primary-subtle-foreground">
+                      {unit.initials}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-foreground">{unit.name}</p>
+                      <p className="truncate text-xs text-muted-foreground">{unit.email}</p>
+                    </div>
+                  </div>
+                  <span className="shrink-0 text-sm font-bold tabular-nums text-foreground">
+                    {unit.amount}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Column 3: Currency / Balance Table */}
+          <div className="p-5 lg:col-span-4">
+            <p className="text-[13px] font-medium text-muted-foreground">الأرصدة الحالية</p>
+            <div className="mt-4 space-y-2.5 text-sm">
+              <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+                <span>العملة</span>
+                <span>المبلغ</span>
+              </div>
+              <div className="divide-y divide-border">
+                {currencyRows.map((row) => (
+                  <div key={row.code} className="flex items-center justify-between py-2">
+                    <span className="font-semibold text-foreground">{row.code}</span>
+                    <span className="font-bold tabular-nums text-foreground">{row.amount}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Secondary Design System Inventory: Cards */}
+      <section id="cards" className="scroll-mt-20 space-y-4">
+        <h2 className="text-lg font-bold text-foreground">بطاقات المعلومات والملخص</h2>
         <div className="grid gap-4 lg:grid-cols-2">
           <InfoCard
             title="معلومات البيئة المحلية"
@@ -245,16 +505,16 @@ export function ComponentsShowcase() {
             ]}
             footer={
               <p className="text-xs text-muted-foreground">
-                جميع الألوان تعتمد على متغيرات CSS الدلالية المركزية.
+                جميع الألوان والحواف تعتمد على متغيرات CSS المركزية.
               </p>
             }
           />
         </div>
       </section>
 
-      {/* 2. Buttons, Badges & Alerts */}
-      <section id="buttons" className="space-y-4">
-        <h2 className="text-lg font-bold text-foreground">2. الأزرار، الشارات، والتنبيهات</h2>
+      {/* Buttons, Badges & Alerts */}
+      <section id="buttons" className="scroll-mt-20 space-y-4">
+        <h2 className="text-lg font-bold text-foreground">الأزرار، الشارات، والتنبيهات</h2>
         <div className="grid gap-4 lg:grid-cols-2">
           <ContentCard
             title="الأزرار والأيقونات"
@@ -340,10 +600,10 @@ export function ComponentsShowcase() {
         </div>
       </section>
 
-      {/* 3. Data Table, Loading & Empty States */}
-      <section id="tables" className="space-y-4">
+      {/* Data Table, Loading & Empty States */}
+      <section id="tables" className="scroll-mt-20 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-bold text-foreground">3. جدول البيانات وحالات العرض</h2>
+          <h2 className="text-lg font-bold text-foreground">جدول البيانات وحالات العرض</h2>
           <div className="flex items-center gap-2">
             <Button
               size="sm"
@@ -395,9 +655,9 @@ export function ComponentsShowcase() {
         <Pagination currentPage={page} totalPages={4} onPageChange={setPage} />
       </section>
 
-      {/* 4. Forms & Overlays */}
-      <section id="forms" className="space-y-4">
-        <h2 className="text-lg font-bold text-foreground">4. عناصر النماذج والنوافذ المنبثقة</h2>
+      {/* Forms & Overlays */}
+      <section id="forms" className="scroll-mt-20 space-y-4">
+        <h2 className="text-lg font-bold text-foreground">عناصر النماذج والنوافذ المنبثقة</h2>
         <div className="grid gap-4 lg:grid-cols-2">
           <ContentCard
             title="عناصر الإدخال (Form Controls)"
@@ -436,7 +696,7 @@ export function ComponentsShowcase() {
                 <Textarea id="notes" placeholder="اكتب وصفاً مختصراً..." />
               </FormField>
 
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-md border bg-muted/30 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-control border bg-muted/30 p-3">
                 <div className="flex items-center gap-2">
                   <Checkbox
                     id="terms-check"
@@ -457,9 +717,8 @@ export function ComponentsShowcase() {
               </div>
 
               <div className="flex justify-end gap-2">
-                <Button type="submit">
-                  <Check className="h-4 w-4" />
-                  <span>حفظ التجربة</span>
+                <Button type="submit" startIcon={<Check className="h-4 w-4" />}>
+                  حفظ التجربة
                 </Button>
               </div>
             </form>

@@ -4,8 +4,9 @@
 
 @layer base {
   :root {
-    /* Core surfaces & typography */
-    --background: 210 40% 98%;
+    /* Core surfaces & typography (Clean Light Fintech/SaaS) */
+    --background: 220 20% 97%;
+    --shell: 220 18% 95%;
     --foreground: 222 47% 11%;
 
     --card: 0 0% 100%;
@@ -17,20 +18,20 @@
     /* Brand Blue Palette */
     --primary: 221 83% 53%;
     --primary-hover: 221 83% 45%;
-    --primary-foreground: 210 40% 98%;
+    --primary-foreground: 0 0% 100%;
     --primary-subtle: 214 95% 95%;
     --primary-subtle-foreground: 221 75% 38%;
     --primary-border: 214 82% 84%;
 
     /* Neutral & Secondary */
-    --secondary: 214 32% 94%;
+    --secondary: 220 14% 94%;
     --secondary-foreground: 222 47% 15%;
 
-    --muted: 210 35% 94%;
+    --muted: 220 14% 95%;
     --muted-foreground: 215 16% 45%;
 
-    --accent: 214 95% 95%;
-    --accent-foreground: 221 75% 38%;
+    --accent: 220 14% 94%;
+    --accent-foreground: 222 47% 11%;
 
     /* Semantic Status Tokens */
     --destructive: 0 72% 51%;
@@ -39,7 +40,7 @@
     --destructive-subtle-foreground: 0 72% 40%;
     --destructive-border: 0 74% 86%;
 
-    --success: 152 69% 31%;
+    --success: 152 69% 34%;
     --success-foreground: 0 0% 100%;
     --success-subtle: 152 76% 94%;
     --success-subtle-foreground: 152 69% 25%;
@@ -51,58 +52,91 @@
     --warning-subtle-foreground: 32 81% 29%;
     --warning-border: 43 85% 80%;
 
-    --info: 217 91% 55%;
+    --info: 221 83% 53%;
     --info-foreground: 0 0% 100%;
     --info-subtle: 214 95% 95%;
     --info-subtle-foreground: 221 75% 38%;
     --info-border: 214 82% 84%;
 
     /* Borders & Focus */
-    --border: 214 20% 89%;
-    --input: 214 20% 85%;
+    --border: 220 14% 90%;
+    --input: 220 14% 86%;
     --ring: 221 83% 53%;
     --overlay: 222 47% 6%;
 
     /* Sidebar Tokens */
     --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 222 30% 22%;
+    --sidebar-foreground: 222 25% 28%;
     --sidebar-primary: 221 83% 53%;
-    --sidebar-primary-foreground: 210 40% 98%;
-    --sidebar-accent: 214 95% 95%;
-    --sidebar-accent-foreground: 221 83% 45%;
-    --sidebar-border: 214 25% 90%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 220 14% 95%;
+    --sidebar-accent-foreground: 222 47% 11%;
+    --sidebar-border: 220 14% 91%;
     --sidebar-ring: 221 83% 53%;
+
+    /* Ambient canvas gradient (subtle in light, midnight glow in dark) */
+    --canvas-glow: radial-gradient(900px circle at 50% -10%, hsl(221 83% 53% / 0.04), transparent 70%);
+    --card-sheen: 0 0% 100%;
+
+    /* Chart & Gradient Tokens */
+    --chart-1: 221 83% 53%;
+    --chart-2: 245 78% 62%;
+    --chart-3: 195 88% 48%;
+    --chart-4: 156 68% 42%;
 
     /* Radius */
     --radius: 0.5rem;
+    --radius-card: 0.625rem;
+    --radius-control: 0.4375rem;
+    --radius-badge: 0.375rem;
+    --radius-window: 0.75rem;
   }
 
-  /* Prepared structure for future dark mode */
+  /* Perfumes_v2 Reference Theme 1: Legacy (Spatial Glass & Soft Rounded) */
+  [data-visual-theme="legacy"] {
+    --radius: 1.25rem;
+    --radius-card: 1.75rem;
+    --radius-control: 1.125rem;
+    --radius-badge: 9999px;
+    --radius-window: 2rem;
+  }
+
+  /* Perfumes_v2 Reference Theme 2: Modern (Crisp Sharp Telemetry) */
+  [data-visual-theme="modern"] {
+    --radius: 0.4375rem;
+    --radius-card: 0.5rem;
+    --radius-control: 0.375rem;
+    --radius-badge: 0.25rem;
+    --radius-window: 0px;
+  }
+
+  /* Deep Midnight Blue Dark Mode */
   .dark {
-    --background: 222 24% 8%;
-    --foreground: 210 20% 96%;
+    --background: 224 46% 6%;
+    --shell: 224 46% 6%;
+    --foreground: 210 25% 97%;
 
-    --card: 222 22% 11%;
-    --card-foreground: 210 20% 96%;
+    --card: 222 38% 10%;
+    --card-foreground: 210 25% 97%;
 
-    --popover: 222 22% 11%;
-    --popover-foreground: 210 20% 96%;
+    --popover: 222 38% 11%;
+    --popover-foreground: 210 25% 97%;
 
     --primary: 221 83% 53%;
     --primary-hover: 221 83% 47%;
     --primary-foreground: 0 0% 100%;
-    --primary-subtle: 221 45% 18%;
+    --primary-subtle: 221 55% 18%;
     --primary-subtle-foreground: 213 94% 84%;
-    --primary-border: 221 45% 28%;
+    --primary-border: 221 50% 28%;
 
-    --secondary: 220 18% 16%;
-    --secondary-foreground: 210 20% 96%;
+    --secondary: 222 30% 16%;
+    --secondary-foreground: 210 25% 96%;
 
-    --muted: 220 18% 15%;
-    --muted-foreground: 215 15% 65%;
+    --muted: 222 30% 15%;
+    --muted-foreground: 215 18% 65%;
 
-    --accent: 220 18% 17%;
-    --accent-foreground: 210 20% 96%;
+    --accent: 222 30% 17%;
+    --accent-foreground: 210 25% 97%;
 
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
@@ -124,23 +158,34 @@
 
     --info: 221 83% 53%;
     --info-foreground: 0 0% 100%;
-    --info-subtle: 221 45% 18%;
+    --info-subtle: 221 55% 18%;
     --info-subtle-foreground: 213 94% 84%;
-    --info-border: 221 45% 28%;
+    --info-border: 221 50% 28%;
 
-    --border: 220 16% 20%;
-    --input: 220 16% 22%;
+    --border: 220 28% 18%;
+    --input: 220 26% 21%;
     --ring: 221 83% 53%;
-    --overlay: 222 47% 4%;
+    --overlay: 224 50% 3%;
 
-    --sidebar-background: 222 24% 9%;
-    --sidebar-foreground: 210 20% 88%;
+    --sidebar-background: 224 44% 7%;
+    --sidebar-foreground: 210 22% 86%;
     --sidebar-primary: 221 83% 53%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 220 18% 16%;
-    --sidebar-accent-foreground: 210 20% 98%;
-    --sidebar-border: 220 16% 18%;
+    --sidebar-accent: 222 32% 14%;
+    --sidebar-accent-foreground: 210 25% 98%;
+    --sidebar-border: 220 28% 16%;
     --sidebar-ring: 221 83% 53%;
+
+    --canvas-glow: radial-gradient(950px circle at 15% 0%, hsl(221 90% 54% / 0.20), transparent 55%),
+      radial-gradient(800px circle at 85% 5%, hsl(245 80% 58% / 0.14), transparent 55%),
+      radial-gradient(700px circle at 50% 60%, hsl(195 85% 45% / 0.08), transparent 65%);
+    --card-sheen: 222 36% 13%;
+
+    /* Chart & Gradient Tokens */
+    --chart-1: 221 85% 58%;
+    --chart-2: 248 80% 66%;
+    --chart-3: 195 90% 54%;
+    --chart-4: 156 70% 50%;
   }
 
   * {
@@ -153,6 +198,58 @@
 
   body {
     @apply bg-background text-foreground antialiased;
+    background-image: var(--canvas-glow);
+    background-attachment: fixed;
     font-feature-settings: 'tnum' on, 'lnum' on;
+    transition: background-color 0.25s ease, color 0.2s ease;
+  }
+
+  /* Custom sleek scrollbar using dynamic accent color */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--primary) / 0.35) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: hsl(var(--primary) / 0.3);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: hsl(var(--primary) / 0.6);
+  }
+}
+
+@layer utilities {
+  .theme-card {
+    border-radius: var(--radius-card);
+    @apply border bg-card text-card-foreground shadow-sm transition-all duration-200;
+  }
+
+  .dark .theme-card {
+    background: linear-gradient(180deg, hsl(var(--card-sheen)) 0%, hsl(var(--card)) 100%);
+  }
+
+  [data-visual-theme="legacy"] .theme-card {
+    backdrop-filter: blur(28px);
+    background: linear-gradient(145deg, hsl(var(--card) / 0.88) 0%, hsl(var(--muted) / 0.65) 100%);
+    box-shadow: 0 8px 30px -10px hsl(var(--foreground) / 0.08);
+  }
+
+  [data-visual-theme="legacy"].dark .theme-card {
+    background: linear-gradient(145deg, hsl(var(--card-sheen) / 0.72) 0%, hsl(var(--card) / 0.48) 100%);
+    border-color: hsl(0 0% 100% / 0.12);
+    box-shadow: 0 12px 36px -12px hsl(0 0% 0% / 0.55);
   }
 }

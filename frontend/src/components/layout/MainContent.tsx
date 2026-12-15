@@ -8,8 +8,10 @@ export interface MainContentProps {
 
 export function MainContent({ children, className }: MainContentProps) {
   return (
-    <main className={cn('flex-1 px-4 py-6 sm:px-6 lg:px-8', className)}>
-      <div className="mx-auto w-full max-w-7xl space-y-6">{children}</div>
+    <main className={cn('min-h-0 flex-1 px-3 pb-3 pt-1 sm:px-5 sm:pb-5', className)}>
+      <div className="h-full w-full overflow-y-auto rounded-card border border-border/80 bg-card p-5 shadow-xs sm:p-6 dark:bg-card/85">
+        <div className="mx-auto w-full max-w-[1440px] space-y-6">{children}</div>
+      </div>
     </main>
   );
 }
