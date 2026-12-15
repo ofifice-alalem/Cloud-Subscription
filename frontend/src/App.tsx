@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ComponentsShowcase } from '@/pages/ComponentsShowcase';
 import { ThemesPage } from '@/pages/ThemesPage';
+import { ClientsPage } from '@/pages/ClientsPage';
 import { useTheme } from '@/hooks/use-theme';
 
 export function App() {
@@ -11,12 +12,15 @@ export function App() {
   useTheme();
 
   const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
+  const isClientsRoute = pathname.startsWith('/clients');
   const isComponentsRoute = pathname.startsWith('/components');
   const isThemesRoute = pathname.startsWith('/themes');
 
   return (
     <TooltipProvider delayDuration={200}>
-      {isThemesRoute ? (
+      {isClientsRoute ? (
+        <ClientsPage />
+      ) : isThemesRoute ? (
         <ThemesPage />
       ) : isComponentsRoute ? (
         <ComponentsShowcase />
@@ -31,6 +35,9 @@ export function App() {
             </CardHeader>
             <CardContent className="flex flex-wrap items-center gap-3">
               <Button asChild>
+                <a href="/clients">إدارة العملاء (/clients)</a>
+              </Button>
+              <Button variant="soft" asChild>
                 <a href="/components">معرض المكونات (/components)</a>
               </Button>
               <Button variant="soft" asChild>

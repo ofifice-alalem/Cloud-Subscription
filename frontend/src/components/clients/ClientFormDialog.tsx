@@ -1,0 +1,59 @@
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/overlays';
+import type { Client, ClientFormValues } from '@/types/client';
+import { ClientForm } from './ClientForm';
+
+export interface ClientFormDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  client?: Client | null;
+  isSubmitting?: boolean;
+  onSubmit: (values: ClientFormValues) => void | Promise<void>;
+}
+
+export function ClientFormDialog({
+  open,
+  onOpenChange,
+  client,
+  isSubmitting = false,
+  onSubmit,
+}: ClientFormDialogProps) {
+  const isEdit = Boolean(client);
+
+  const initialValues: Partial<ClientFormValues> | undefined = client
+    ? {
+        name: client.name,
+        phone: client.phone ?? '',
+        email: client.email ?? '',
+        status: client.status,
+        notes: client.notes ?? '',
+      }
+    : undefined;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{isEdit ? 'تعديل بيانات العميل' : 'إضافة عميل جديد'}</DialogTitle>
+          <DialogDescription>
+            {isEdit
+              ? 'قم بتحديث بيانات العميل وحالته الإدارية.'
+              : 'أدخل البيانات الأساسية لتسجيل عميل جديد في النظام.'}
+          </DialogDescription>
+        </DialogHeader>
+        <ClientForm
+          initialValues={initialValues}
+          submitLabel={isEdit ? 'حفظ التعديلات' : 'إضافة العميل'}
+          isSubmitting={isSubmitting}
+          onSubmit={onSubmit}
+          onCancel={() => onOpenChange(false)}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
