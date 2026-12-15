@@ -6,3 +6,152 @@ datasource db {
   provider = "mysql"
   url      = env("DATABASE_URL")
 }
+
+enum ClientStatus {
+  active
+  suspended
+}
+
+enum SubscriptionStatus {
+  active
+  expired
+  suspended
+}
+
+enum BindingStatus {
+  unbound
+  bound
+  mismatch
+}
+
+enum RemoteCommandType {
+  kill_switch
+  sync_package
+}
+
+enum RemoteCommandStatus {
+  pending
+  delivered
+  executed
+  failed
+}
+
+enum SubscriptionLogStatus {
+  success
+  rejected
+  failed
+}
+
+model Client {
+  id        Int          @id @default(autoincrement()) @db.UnsignedInt
+  name      String       @db.VarChar(191)
+  phone     String?      @db.VarChar(50)
+  email     String?      @db.VarChar(191)
+  status    ClientStatus @default(active)
+  notes     String?      @db.Text
+  createdAt DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
+
+  packages         Package[]
+  subscriptions    Subscription[]
+  subscriptionLogs SubscriptionLog[]
+
+  @@index([status], map: "idx_clients_status")
+  @@index([name], map: "idx_clients_name")
+  @@map("clients")
+}
+
+model Package {
+  id                   Int      @id @default(autoincrement()) @db.UnsignedInt
+  clientId             Int      @map("client_id") @db.UnsignedInt
+  name                 String   @db.VarChar(191)
+  lanEnabled           Boolean  @default(true) @map("lan_enabled")
+  maxLanDevices        Int      @default(0) @map("max_lan_devices") @db.UnsignedInt
+  wanEnabled           Boolean  @default(false) @map("wan_enabled")
+  checkIntervalMinutes Int      @default(60) @map("check_interval_minutes") @db.UnsignedInt
+  isActive             Boolean  @default(true) @map("is_active")
+  createdAt            DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  client           Client            @relation(fields: [clientId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  subscriptions    Subscription[]
+  subscriptionLogs SubscriptionLog[]
+
+  @@unique([id, clientId], map: "uq_packages_id_client")
+  @@unique([clientId, name], map: "uq_packages_client_name")
+  @@index([clientId], map: "idx_packages_client_id")
+  @@index([isActive], map: "idx_packages_is_active")
+  @@map("packages")
+}
+
+model Subscription {
+  id             Int                @id @default(autoincrement()) @db.UnsignedInt
+  clientId       Int                @map("client_id") @db.UnsignedInt
+  packageId      Int                @map("package_id") @db.UnsignedInt
+  domain         String             @unique(map: "uq_subscriptions_domain") @db.VarChar(255)
+  activationCode String             @unique(map: "uq_subscriptions_activation_code") @map("activation_code") @db.VarChar(128)
+  deviceId       String?            @unique(map: "uq_subscriptions_device_id") @map("device_id") @db.VarChar(191)
+  bindingStatus  BindingStatus      @default(unbound) @map("binding_status")
+  status         SubscriptionStatus @default(active)
+  startsAt       DateTime           @default(now()) @map("starts_at") @db.DateTime(3)
+  expiresAt      DateTime           @map("expires_at") @db.DateTime(3)
+  lastVerifiedAt DateTime?          @map("last_verified_at") @db.DateTime(3)
+  createdAt      DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime           @updatedAt @map("updated_at") @db.DateTime(3)
+
+  client           Client            @relation(fields: [clientId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  package          Package           @relation(fields: [packageId, clientId], references: [id, clientId], onDelete: Restrict, onUpdate: Cascade)
+  remoteCommands   RemoteCommand[]
+  subscriptionLogs SubscriptionLog[]
+
+  @@index([clientId], map: "idx_subscriptions_client_id")
+  @@index([packageId, clientId], map: "idx_subscriptions_package_client")
+  @@index([status, expiresAt], map: "idx_subscriptions_status_expires_at")
+  @@map("subscriptions")
+}
+
+model RemoteCommand {
+  id             Int                 @id @default(autoincrement()) @db.UnsignedInt
+  subscriptionId Int                 @map("subscription_id") @db.UnsignedInt
+  commandType    RemoteCommandType   @map("command_type")
+  status         RemoteCommandStatus @default(pending)
+  payload        Json?
+  errorMessage   String?             @map("error_message") @db.Text
+  sentAt         DateTime?           @map("sent_at") @db.DateTime(3)
+  deliveredAt    DateTime?           @map("delivered_at") @db.DateTime(3)
+  executedAt     DateTime?           @map("executed_at") @db.DateTime(3)
+  createdAt      DateTime            @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime            @updatedAt @map("updated_at") @db.DateTime(3)
+
+  subscription     Subscription      @relation(fields: [subscriptionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  subscriptionLogs SubscriptionLog[]
+
+  @@index([subscriptionId, status], map: "idx_remote_commands_sub_status")
+  @@index([createdAt], map: "idx_remote_commands_created_at")
+  @@map("remote_commands")
+}
+
+model SubscriptionLog {
+  id              BigInt                @id @default(autoincrement()) @db.UnsignedBigInt
+  subscriptionId  Int?                  @map("subscription_id") @db.UnsignedInt
+  clientId        Int?                  @map("client_id") @db.UnsignedInt
+  packageId       Int?                  @map("package_id") @db.UnsignedInt
+  remoteCommandId Int?                  @map("remote_command_id") @db.UnsignedInt
+  eventType       String                @map("event_type") @db.VarChar(100)
+  status          SubscriptionLogStatus
+  message         String?               @db.Text
+  metadata        Json?
+  createdAt       DateTime              @default(now()) @map("created_at") @db.DateTime(3)
+
+  subscription  Subscription?  @relation(fields: [subscriptionId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  client        Client?        @relation(fields: [clientId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  package       Package?       @relation(fields: [packageId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  remoteCommand RemoteCommand? @relation(fields: [remoteCommandId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([subscriptionId, createdAt], map: "idx_logs_subscription_created")
+  @@index([clientId, createdAt], map: "idx_logs_client_created")
+  @@index([packageId, createdAt], map: "idx_logs_package_created")
+  @@index([remoteCommandId], map: "idx_logs_command_id")
+  @@index([eventType, createdAt], map: "idx_logs_event_type_created")
+  @@map("subscription_logs")
+}

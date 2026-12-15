@@ -1,0 +1,16 @@
+
+
+
+
+d backend && npm run dev
+
+cd frontend && npm run dev
+
+
+
+2. عبر واجهة Prisma الرسومية في المتصفح (Prisma Studio)
+
+من داخل مجلد backend/:
+
+bash
+cd backend && npx prisma studio
