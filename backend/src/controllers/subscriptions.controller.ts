@@ -5,7 +5,7 @@ import {
   enqueueKillSwitchCommand,
   enqueueSyncPackageCommand,
 } from '../services/remote-commands.service';
-import { processExpiredSubscriptions } from '../services/subscription-expiration.service';
+import { expireSubscriptionIfOverdue } from '../services/subscription-expiration.service';
 import { parseClientId } from '../validators/client.validator';
 import {
   validateCreateSubscriptionInput,
@@ -112,34 +112,48 @@ export async function getClientSubscription(req: Request, res: Response): Promis
   }
 
   try {
-    await processExpiredSubscriptions();
-
     const client = await prisma.client.findUnique({ where: { id: clientId } });
     if (!client) {
       throw new HttpError(404, 'Client not found');
     }
 
-    const subscription = await prisma.subscription.findUnique({
-      where: { clientId },
-      include: {
-        package: true,
-        remoteCommands: {
-          orderBy: { id: 'desc' },
-          take: 1,
-          select: {
-            id: true,
-            commandType: true,
-            status: true,
-            errorMessage: true,
-            createdAt: true,
-            executedAt: true,
-          },
+    const includeSpec = {
+      package: true,
+      remoteCommands: {
+        orderBy: { id: 'desc' as const },
+        take: 1,
+        select: {
+          id: true,
+          commandType: true,
+          status: true,
+          errorMessage: true,
+          createdAt: true,
+          executedAt: true,
         },
       },
+    };
+
+    let subscription = await prisma.subscription.findUnique({
+      where: { clientId },
+      include: includeSpec,
     });
 
     if (!subscription) {
       throw new HttpError(404, 'Subscription not found');
+    }
+
+    if (
+      subscription.status === 'active' &&
+      subscription.expiresAt !== null &&
+      subscription.expiresAt.getTime() <= Date.now()
+    ) {
+      const didExpire = await expireSubscriptionIfOverdue(subscription.id);
+      if (didExpire) {
+        subscription = await prisma.subscription.findUniqueOrThrow({
+          where: { clientId },
+          include: includeSpec,
+        });
+      }
     }
 
     res.status(200).json({

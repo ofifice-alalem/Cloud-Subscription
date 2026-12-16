@@ -5,6 +5,7 @@ import {
   enqueueKillSwitchCommand,
   enqueueSyncPackageCommand,
 } from '../services/remote-commands.service';
+import { processExpiredSubscriptions } from '../services/subscription-expiration.service';
 import {
   parseClientId,
   validateCreateClientInput,
@@ -22,6 +23,8 @@ function sendServerError(res: Response, error: unknown): void {
 
 export async function listClients(_req: Request, res: Response): Promise<void> {
   try {
+    await processExpiredSubscriptions();
+
     const clients = await prisma.client.findMany({
       orderBy: { createdAt: 'desc' },
     });
