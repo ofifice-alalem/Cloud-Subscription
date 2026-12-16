@@ -96,6 +96,7 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
       setSubscription({
         ...sub,
         clientName: client.name,
+        clientEmail: client.email,
         clientStatus: client.status,
       });
     } catch (error) {
@@ -270,9 +271,7 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
               <div className="p-6">
                 <p className="text-sm font-medium text-muted-foreground">انتهاء خدمة WAN</p>
                 <p className="mt-2.5 text-2xl font-bold tracking-tight text-foreground">
-                  {subscription.wanEnabled
-                    ? formatDate(subscription.expiresAt, 'غير محدد')
-                    : 'LAN فقط'}
+                  {formatDate(subscription.expiresAt, subscription.wanEnabled ? 'غير محدد' : 'LAN فقط')}
                 </p>
                 <p className="mt-3 text-xs text-muted-foreground">
                   بدأ في {formatDate(subscription.startsAt)}
@@ -301,6 +300,12 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
                     <dt className="text-muted-foreground">الاسم</dt>
                     <dd className="font-semibold text-foreground">
                       {subscription.clientName || `عميل #${subscription.clientId}`}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-4 py-2.5">
+                    <dt className="text-muted-foreground">البريد الإلكتروني</dt>
+                    <dd dir="ltr" className="truncate font-mono text-xs text-foreground">
+                      {subscription.clientEmail || '—'}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-4 py-2.5">
@@ -420,9 +425,10 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
                   <div className="flex items-center justify-between py-2.5">
                     <dt className="text-muted-foreground">تاريخ انتهاء WAN</dt>
                     <dd className="font-semibold text-foreground">
-                      {subscription.wanEnabled
-                        ? formatDate(subscription.expiresAt, 'غير محدد')
-                        : 'غير مطلوب (LAN فقط)'}
+                      {formatDate(
+                        subscription.expiresAt,
+                        subscription.wanEnabled ? 'غير محدد' : 'غير مطلوب (LAN فقط)'
+                      )}
                     </dd>
                   </div>
                 </dl>

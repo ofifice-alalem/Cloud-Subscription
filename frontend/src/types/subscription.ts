@@ -9,6 +9,7 @@ export interface Subscription {
   id: number;
   clientId: number;
   clientName?: string;
+  clientEmail?: string | null;
   clientStatus?: 'active' | 'suspended';
   packageId: number;
   packageName: string;

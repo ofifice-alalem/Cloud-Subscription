@@ -1,8 +1,10 @@
 import * as React from 'react';
 import {
   CreditCard,
+  ExternalLink,
   Eye,
   Layers,
+  MoreHorizontal,
   Palette,
   Pencil,
   Plus,
@@ -27,6 +29,12 @@ import {
 import { AppLayout, PageHeader, type NavItem } from '@/components/layout';
 import { SubscriptionFormDialog } from '@/components/subscriptions';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { IconButton } from '@/components/ui/icon-button';
 import { useToast } from '@/hooks/use-toast';
 import { ApiError } from '@/lib/api';
@@ -92,6 +100,12 @@ function formatDate(value?: string | null, fallback = '—'): string {
     month: 'short',
     day: 'numeric',
   });
+}
+
+function toExternalDomainUrl(domain: string): string {
+  const trimmed = domain.trim();
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
 }
 
 function enrichWithClient(subscription: Subscription, client?: Client): Subscription {
@@ -237,8 +251,9 @@ export function SubscriptionsPage() {
     {
       key: 'client',
       header: 'العميل',
+      className: 'whitespace-nowrap',
       cell: (row) => (
-        <div className="min-w-[140px]">
+        <div className="flex items-center gap-1.5">
           <a
             href={`/subscriptions/${row.clientId}`}
             className="font-semibold text-foreground transition-colors hover:text-primary"
@@ -246,23 +261,26 @@ export function SubscriptionsPage() {
             {row.clientName || `عميل #${row.clientId}`}
           </a>
           {row.clientStatus === 'suspended' && (
-            <p className="text-xs text-destructive">حساب العميل موقوف</p>
+            <span className="text-xs text-destructive">· موقوف</span>
           )}
         </div>
       ),
     },
     {
-      key: 'binding',
-      header: 'الدومين وكود التفعيل',
+      key: 'domain',
+      header: 'الدومين',
+      className: 'whitespace-nowrap',
       cell: (row) => (
-        <div className="min-w-[170px] space-y-0.5">
-          <div dir="ltr" className="text-start font-mono text-xs font-medium text-foreground">
-            {row.domain}
-          </div>
-          <div dir="ltr" className="text-start font-mono text-[11px] text-muted-foreground">
-            {row.activationCode}
-          </div>
-        </div>
+        <a
+          href={toExternalDomainUrl(row.domain)}
+          target="_blank"
+          rel="noopener noreferrer"
+          dir="ltr"
+          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-primary hover:underline"
+        >
+          <span>{row.domain}</span>
+          <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-60" />
+        </a>
       ),
     },
     {
@@ -276,43 +294,53 @@ export function SubscriptionsPage() {
     },
     {
       key: 'lan',
-      header: 'خدمة LAN',
+      header: 'LAN',
       className: 'whitespace-nowrap',
       cell: (row) => (
-        <div className="flex items-center gap-2">
-          <StatusBadge
-            status={row.lanEnabled ? 'active' : 'inactive'}
-            label={row.lanEnabled ? 'مفعّلة' : 'معطّلة'}
+        <div className="inline-flex items-center gap-2 text-sm">
+          <span
+            aria-hidden="true"
+            className={`h-1.5 w-1.5 rounded-full ${
+              row.lanEnabled ? 'bg-success' : 'bg-muted-foreground/40'
+            }`}
           />
-          {row.lanEnabled && (
-            <span className="text-xs text-muted-foreground">({row.maxLanDevices} أجهزة)</span>
-          )}
+          <span className={row.lanEnabled ? 'text-foreground tabular-nums' : 'text-muted-foreground'}>
+            {row.lanEnabled ? `${row.maxLanDevices} أجهزة` : 'معطّلة'}
+          </span>
         </div>
       ),
     },
     {
       key: 'wan',
-      header: 'خدمة WAN',
+      header: 'WAN',
       className: 'whitespace-nowrap',
-      cell: (row) => (
-        <div className="flex items-center gap-2">
-          <StatusBadge
-            status={row.wanEnabled ? 'active' : 'inactive'}
-            label={row.wanEnabled ? 'مفعّلة' : 'معطّلة'}
-          />
-          {row.wanEnabled && (
-            <span className="text-xs text-muted-foreground">({row.checkIntervalMinutes} د)</span>
-          )}
-        </div>
-      ),
+      cell: (row) => {
+        const intervalLabel =
+          row.checkIntervalMinutes >= 60 && row.checkIntervalMinutes % 60 === 0
+            ? `${row.checkIntervalMinutes / 60} س`
+            : `${row.checkIntervalMinutes} د`;
+        return (
+          <div className="inline-flex items-center gap-2 text-sm">
+            <span
+              aria-hidden="true"
+              className={`h-1.5 w-1.5 rounded-full ${
+                row.wanEnabled ? 'bg-success' : 'bg-muted-foreground/40'
+              }`}
+            />
+            <span className={row.wanEnabled ? 'text-foreground tabular-nums' : 'text-muted-foreground'}>
+              {row.wanEnabled ? `كل ${intervalLabel}` : 'معطّلة'}
+            </span>
+          </div>
+        );
+      },
     },
     {
       key: 'expiresAt',
       header: 'انتهاء WAN',
       className: 'whitespace-nowrap',
       cell: (row) => (
-        <span className="text-sm text-muted-foreground">
-          {formatDate(row.expiresAt, row.wanEnabled ? '—' : 'LAN فقط')}
+        <span className="text-sm text-muted-foreground tabular-nums">
+          {row.wanEnabled ? formatDate(row.expiresAt) : '—'}
         </span>
       ),
     },
@@ -322,25 +350,30 @@ export function SubscriptionsPage() {
       align: 'end',
       className: 'whitespace-nowrap',
       cell: (row) => (
-        <div className="flex items-center justify-end gap-1">
-          <IconButton
-            label={`عرض تفاصيل اشتراك ${row.clientName || row.domain}`}
-            tooltip="عرض التفاصيل"
-            variant="ghost"
-            size="sm"
-            onClick={() => window.location.assign(`/subscriptions/${row.clientId}`)}
-          >
-            <Eye className="h-4 w-4" />
-          </IconButton>
-          <IconButton
-            label={`تعديل اشتراك ${row.clientName || row.domain}`}
-            tooltip="تعديل"
-            variant="ghost"
-            size="sm"
-            onClick={() => handleOpenEdit(row)}
-          >
-            <Pencil className="h-4 w-4" />
-          </IconButton>
+        <div className="flex justify-end">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <IconButton
+                label={`إجراءات اشتراك ${row.clientName || row.domain}`}
+                variant="ghost"
+                size="sm"
+              >
+                <MoreHorizontal className="h-4 w-4" />
+              </IconButton>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                onClick={() => window.location.assign(`/subscriptions/${row.clientId}`)}
+              >
+                <Eye className="h-4 w-4" />
+                <span>عرض التفاصيل</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handleOpenEdit(row)}>
+                <Pencil className="h-4 w-4" />
+                <span>تعديل الاشتراك</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       ),
     },

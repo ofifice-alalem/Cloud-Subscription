@@ -72,14 +72,24 @@ export function SubscriptionForm({
   });
   const [errors, setErrors] = React.useState<FormErrors>({});
   const [clientSearch, setClientSearch] = React.useState('');
+  const [intervalUnit, setIntervalUnit] = React.useState<'minutes' | 'hours'>(() => {
+    const mins = initialValues?.checkIntervalMinutes ?? defaultValues.checkIntervalMinutes;
+    return mins >= 60 && mins % 60 === 0 ? 'hours' : 'minutes';
+  });
 
   React.useEffect(() => {
-    setValues({
+    const nextValues = {
       ...defaultValues,
       ...initialValues,
-    });
+    };
+    setValues(nextValues);
     setErrors({});
     setClientSearch('');
+    setIntervalUnit(
+      nextValues.checkIntervalMinutes >= 60 && nextValues.checkIntervalMinutes % 60 === 0
+        ? 'hours'
+        : 'minutes'
+    );
   }, [initialValues]);
 
   const selectableClients = React.useMemo(() => {
@@ -133,7 +143,6 @@ export function SubscriptionForm({
       domain: values.domain.trim(),
       activationCode: values.activationCode.trim(),
       deviceId: values.deviceId.trim(),
-      expiresAt: values.wanEnabled ? values.expiresAt : '',
     });
   };
 
@@ -424,28 +433,62 @@ export function SubscriptionForm({
 
           <FormField
             id="subscription-check-interval"
-            label="مدة الفحص الدوري (بالدقائق)"
+            label={intervalUnit === 'hours' ? 'مدة الفحص الدوري (بالساعات)' : 'مدة الفحص الدوري (بالدقائق)'}
             error={errors.checkIntervalMinutes ?? serverErrors?.checkIntervalMinutes}
+            description={
+              intervalUnit === 'hours'
+                ? `تُحفظ كـ ${values.checkIntervalMinutes} دقيقة`
+                : undefined
+            }
           >
-            <Input
-              id="subscription-check-interval"
-              type="number"
-              min={1}
-              dir="ltr"
-              className="text-end"
-              value={values.checkIntervalMinutes}
-              onChange={(e) => {
-                const parsed = Number(e.target.value);
-                setValues((prev) => ({
-                  ...prev,
-                  checkIntervalMinutes: Number.isNaN(parsed) ? 1 : Math.trunc(parsed),
-                }));
-                if (errors.checkIntervalMinutes) {
-                  setErrors((prev) => ({ ...prev, checkIntervalMinutes: undefined }));
+            <div className="flex gap-2">
+              <Input
+                id="subscription-check-interval"
+                type="number"
+                min={1}
+                dir="ltr"
+                className="flex-1 text-end"
+                value={
+                  intervalUnit === 'hours'
+                    ? Math.max(1, Math.round(values.checkIntervalMinutes / 60))
+                    : values.checkIntervalMinutes
                 }
-              }}
-              disabled={isSubmitting}
-            />
+                onChange={(e) => {
+                  const parsed = Number(e.target.value);
+                  const numeric = Number.isNaN(parsed) ? 1 : Math.trunc(parsed);
+                  const minutesValue = intervalUnit === 'hours' ? numeric * 60 : numeric;
+                  setValues((prev) => ({
+                    ...prev,
+                    checkIntervalMinutes: minutesValue,
+                  }));
+                  if (errors.checkIntervalMinutes) {
+                    setErrors((prev) => ({ ...prev, checkIntervalMinutes: undefined }));
+                  }
+                }}
+                disabled={isSubmitting}
+              />
+              <Select
+                value={intervalUnit}
+                onValueChange={(nextUnit) => {
+                  const unit = nextUnit as 'minutes' | 'hours';
+                  if (unit === intervalUnit) return;
+                  if (unit === 'hours') {
+                    const hours = Math.max(1, Math.round(values.checkIntervalMinutes / 60));
+                    setValues((prev) => ({ ...prev, checkIntervalMinutes: hours * 60 }));
+                  }
+                  setIntervalUnit(unit);
+                }}
+                disabled={isSubmitting}
+              >
+                <SelectTrigger aria-label="وحدة مدة الفحص" className="w-28 shrink-0">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="minutes">دقيقة</SelectItem>
+                  <SelectItem value="hours">ساعة</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </FormField>
         </div>
       </section>
