@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { ComponentsShowcase } from '@/pages/ComponentsShowcase';
 import { ThemesPage } from '@/pages/ThemesPage';
 import { ClientsPage } from '@/pages/ClientsPage';
+import { SubscriptionsPage } from '@/pages/SubscriptionsPage';
 import { useTheme } from '@/hooks/use-theme';
 
 export function App() {
@@ -13,6 +14,7 @@ export function App() {
 
   const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
   const isClientsRoute = pathname.startsWith('/clients');
+  const isSubscriptionsRoute = pathname.startsWith('/subscriptions');
   const isComponentsRoute = pathname.startsWith('/components');
   const isThemesRoute = pathname.startsWith('/themes');
 
@@ -20,6 +22,8 @@ export function App() {
     <TooltipProvider delayDuration={200}>
       {isClientsRoute ? (
         <ClientsPage />
+      ) : isSubscriptionsRoute ? (
+        <SubscriptionsPage />
       ) : isThemesRoute ? (
         <ThemesPage />
       ) : isComponentsRoute ? (
@@ -36,6 +40,9 @@ export function App() {
             <CardContent className="flex flex-wrap items-center gap-3">
               <Button asChild>
                 <a href="/clients">إدارة العملاء (/clients)</a>
+              </Button>
+              <Button asChild variant="outline">
+                <a href="/subscriptions">إدارة الاشتراكات (/subscriptions)</a>
               </Button>
               <Button variant="soft" asChild>
                 <a href="/components">معرض المكونات (/components)</a>

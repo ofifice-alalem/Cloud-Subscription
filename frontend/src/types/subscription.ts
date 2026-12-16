@@ -1,0 +1,50 @@
+export type SubscriptionStatus = 'active' | 'expired' | 'suspended';
+
+export type BindingStatus = 'unbound' | 'bound' | 'mismatch';
+
+/**
+ * Mirrors the Subscription + client-owned Package fields in SUBSCRIPTIONS_API_SPEC.md.
+ */
+export interface Subscription {
+  id: number;
+  clientId: number;
+  clientName?: string;
+  clientStatus?: 'active' | 'suspended';
+  packageId: number;
+  packageName: string;
+  domain: string;
+  activationCode: string;
+  deviceId: string | null;
+  bindingStatus: BindingStatus;
+  status: SubscriptionStatus;
+  startsAt: string;
+  expiresAt: string;
+  lastVerifiedAt: string | null;
+  lanEnabled: boolean;
+  maxLanDevices: number;
+  wanEnabled: boolean;
+  checkIntervalMinutes: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SubscriptionClientOption {
+  id: number;
+  name: string;
+  hasSubscription?: boolean;
+}
+
+export interface SubscriptionFormValues {
+  clientId: string;
+  domain: string;
+  activationCode: string;
+  deviceId: string;
+  status: SubscriptionStatus;
+  startsAt: string;
+  expiresAt: string;
+  lanEnabled: boolean;
+  maxLanDevices: number;
+  wanEnabled: boolean;
+  checkIntervalMinutes: number;
+}
