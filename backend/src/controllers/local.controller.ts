@@ -262,29 +262,27 @@ export async function acknowledgeCommandDelivered(req: Request, res: Response): 
   }
 
   try {
-    const command = await prisma.remoteCommand.findFirst({
-      where: {
-        id: commandId,
-        subscriptionId: ctx.subscription.id,
-      },
-    });
-
-    if (!command) {
-      sendLocalError(res, 404, 'COMMAND_NOT_FOUND', 'Command not found');
-      return;
-    }
-
     const now = new Date();
     const serverTime = now.toISOString();
+    const receivedAt =
+      typeof req.body?.receivedAt === 'string' ? req.body.receivedAt : serverTime;
 
-    if (command.status === 'pending') {
-      const updated = await prisma.$transaction(async (tx) => {
-        const nextCmd = await tx.remoteCommand.update({
-          where: { id: command.id },
-          data: {
-            status: 'delivered',
-            deliveredAt: command.deliveredAt ?? now,
-          },
+    const outcome = await prisma.$transaction(async (tx) => {
+      const updatedCount = await tx.remoteCommand.updateMany({
+        where: {
+          id: commandId,
+          subscriptionId: ctx.subscription.id,
+          status: 'pending',
+        },
+        data: {
+          status: 'delivered',
+          deliveredAt: now,
+        },
+      });
+
+      if (updatedCount.count === 1) {
+        const updated = await tx.remoteCommand.findUnique({
+          where: { id: commandId },
         });
 
         await tx.subscriptionLog.create({
@@ -292,40 +290,43 @@ export async function acknowledgeCommandDelivered(req: Request, res: Response): 
             subscriptionId: ctx.subscription.id,
             clientId: ctx.subscription.clientId,
             packageId: ctx.package.id,
-            remoteCommandId: command.id,
+            remoteCommandId: commandId,
             eventType: 'command.delivered',
             status: 'success',
             message: 'Command receipt acknowledged by local system',
-            metadata: {
-              receivedAt:
-                typeof req.body?.receivedAt === 'string' ? req.body.receivedAt : serverTime,
-            },
+            metadata: { receivedAt },
           },
         });
 
-        return nextCmd;
-      });
+        return { kind: 'ok' as const, command: updated! };
+      }
 
-      res.status(200).json({
-        status: 'ok',
-        serverTime,
-        data: {
-          commandId: updated.id,
-          status: updated.status,
-          deliveredAt: updated.deliveredAt?.toISOString() ?? serverTime,
+      const current = await tx.remoteCommand.findFirst({
+        where: {
+          id: commandId,
+          subscriptionId: ctx.subscription.id,
         },
       });
+
+      if (!current) {
+        return { kind: 'not_found' as const };
+      }
+
+      return { kind: 'ok' as const, command: current };
+    });
+
+    if (outcome.kind === 'not_found') {
+      sendLocalError(res, 404, 'COMMAND_NOT_FOUND', 'Command not found');
       return;
     }
 
-    // Idempotent for already delivered, executed, or failed commands
     res.status(200).json({
       status: 'ok',
       serverTime,
       data: {
-        commandId: command.id,
-        status: command.status,
-        deliveredAt: (command.deliveredAt ?? now).toISOString(),
+        commandId: outcome.command.id,
+        status: outcome.command.status,
+        deliveredAt: (outcome.command.deliveredAt ?? now).toISOString(),
       },
     });
   } catch (error) {
@@ -386,35 +387,89 @@ export async function reportCommandExecuted(req: Request, res: Response): Promis
   }
 
   try {
-    const command = await prisma.remoteCommand.findFirst({
-      where: {
-        id: commandId,
-        subscriptionId: ctx.subscription.id,
-      },
+    const now = new Date();
+    const serverTime = now.toISOString();
+    const errorCode =
+      typeof result.errorCode === 'string' && result.errorCode.trim()
+        ? result.errorCode.trim()
+        : 'EXECUTION_FAILED';
+    const resultMessage =
+      typeof result.message === 'string' ? result.message.trim() : 'Command executed';
+    const executedAtMeta =
+      typeof body?.executedAt === 'string' ? body.executedAt : serverTime;
+
+    const outcome = await prisma.$transaction(async (tx) => {
+      const updatedCount = await tx.remoteCommand.updateMany({
+        where: {
+          id: commandId,
+          subscriptionId: ctx.subscription.id,
+          status: { in: ['pending', 'delivered'] },
+        },
+        data: {
+          status,
+          executedAt: now,
+          ...(status === 'failed' ? { errorMessage: `[${errorCode}] ${resultMessage}` } : {}),
+        },
+      });
+
+      if (updatedCount.count === 1) {
+        await tx.remoteCommand.updateMany({
+          where: {
+            id: commandId,
+            deliveredAt: null,
+          },
+          data: {
+            deliveredAt: now,
+          },
+        });
+
+        await tx.subscriptionLog.create({
+          data: {
+            subscriptionId: ctx.subscription.id,
+            clientId: ctx.subscription.clientId,
+            packageId: ctx.package.id,
+            remoteCommandId: commandId,
+            eventType: status === 'executed' ? 'command.executed' : 'command.failed',
+            status: status === 'executed' ? 'success' : 'failed',
+            message: resultMessage,
+            metadata: {
+              executedAt: executedAtMeta,
+              result: result as Prisma.InputJsonValue,
+            },
+          },
+        });
+
+        const finalized = await tx.remoteCommand.findUnique({
+          where: { id: commandId },
+        });
+
+        return { kind: 'ok' as const, command: finalized! };
+      }
+
+      const current = await tx.remoteCommand.findFirst({
+        where: {
+          id: commandId,
+          subscriptionId: ctx.subscription.id,
+        },
+      });
+
+      if (!current) {
+        return { kind: 'not_found' as const };
+      }
+
+      if (current.status === status) {
+        return { kind: 'ok' as const, command: current };
+      }
+
+      return { kind: 'conflict' as const };
     });
 
-    if (!command) {
+    if (outcome.kind === 'not_found') {
       sendLocalError(res, 404, 'COMMAND_NOT_FOUND', 'Command not found');
       return;
     }
 
-    const now = new Date();
-    const serverTime = now.toISOString();
-
-    if (command.status === 'executed' || command.status === 'failed') {
-      if (command.status === status) {
-        res.status(200).json({
-          status: 'ok',
-          serverTime,
-          data: {
-            commandId: command.id,
-            status: command.status,
-            executedAt: (command.executedAt ?? now).toISOString(),
-          },
-        });
-        return;
-      }
-
+    if (outcome.kind === 'conflict') {
       sendLocalError(
         res,
         409,
@@ -424,50 +479,13 @@ export async function reportCommandExecuted(req: Request, res: Response): Promis
       return;
     }
 
-    const errorCode =
-      typeof result.errorCode === 'string' && result.errorCode.trim()
-        ? result.errorCode.trim()
-        : 'EXECUTION_FAILED';
-    const resultMessage =
-      typeof result.message === 'string' ? result.message.trim() : 'Command executed';
-
-    const updated = await prisma.$transaction(async (tx) => {
-      const nextCmd = await tx.remoteCommand.update({
-        where: { id: command.id },
-        data: {
-          status,
-          deliveredAt: command.deliveredAt ?? now,
-          executedAt: command.executedAt ?? now,
-          ...(status === 'failed' ? { errorMessage: `[${errorCode}] ${resultMessage}` } : {}),
-        },
-      });
-
-      await tx.subscriptionLog.create({
-        data: {
-          subscriptionId: ctx.subscription.id,
-          clientId: ctx.subscription.clientId,
-          packageId: ctx.package.id,
-          remoteCommandId: command.id,
-          eventType: status === 'executed' ? 'command.executed' : 'command.failed',
-          status: status === 'executed' ? 'success' : 'failed',
-          message: resultMessage,
-          metadata: {
-            executedAt: typeof body?.executedAt === 'string' ? body.executedAt : serverTime,
-            result: result as Prisma.InputJsonValue,
-          },
-        },
-      });
-
-      return nextCmd;
-    });
-
     res.status(200).json({
       status: 'ok',
       serverTime,
       data: {
-        commandId: updated.id,
-        status: updated.status,
-        executedAt: updated.executedAt?.toISOString() ?? serverTime,
+        commandId: outcome.command.id,
+        status: outcome.command.status,
+        executedAt: (outcome.command.executedAt ?? now).toISOString(),
       },
     });
   } catch (error) {

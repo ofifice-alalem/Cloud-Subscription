@@ -578,4 +578,170 @@ describe('Remote Commands Cloud API (/api/local/*)', () => {
 
     process.env.CLOUD_SIGNING_PRIVATE_KEY = privatePem;
   });
+
+  it('handles concurrent delivered and executed requests atomically without overwriting executed state', async () => {
+    const { subscriptionId, domain, activationCode } = await createClientWithSubscription();
+
+    const cmd = await prisma.remoteCommand.create({
+      data: {
+        subscriptionId,
+        commandType: 'sync_package',
+        status: 'pending',
+        payload: { subscriptionId },
+      },
+    });
+
+    const [delivRes, execRes] = await Promise.all([
+      request(app)
+        .post(`/api/local/commands/${cmd.id}/delivered`)
+        .set('X-Domain', domain)
+        .set('X-Activation-Code', activationCode)
+        .set('X-Device-Id', 'dev-conc-1')
+        .send({}),
+      request(app)
+        .post(`/api/local/commands/${cmd.id}/executed`)
+        .set('X-Domain', domain)
+        .set('X-Activation-Code', activationCode)
+        .set('X-Device-Id', 'dev-conc-1')
+        .send({ status: 'executed', result: { success: true, message: 'Applied' } }),
+    ]);
+
+    expect(delivRes.status).toBe(200);
+    expect(execRes.status).toBe(200);
+    expect(execRes.body.data.status).toBe('executed');
+
+    const finalCmd = await prisma.remoteCommand.findUnique({ where: { id: cmd.id } });
+    expect(finalCmd?.status).toBe('executed');
+    expect(finalCmd?.deliveredAt).not.toBeNull();
+    expect(finalCmd?.executedAt).not.toBeNull();
+
+    const execLogs = await prisma.subscriptionLog.count({
+      where: { remoteCommandId: cmd.id, eventType: { in: ['command.executed', 'command.failed'] } },
+    });
+    expect(execLogs).toBe(1);
+  });
+
+  it('allows only one winner between concurrent executed and failed requests, returning 409 for the loser', async () => {
+    const { subscriptionId, domain, activationCode } = await createClientWithSubscription();
+
+    const cmd = await prisma.remoteCommand.create({
+      data: {
+        subscriptionId,
+        commandType: 'sync_package',
+        status: 'delivered',
+        deliveredAt: new Date('2026-06-01T10:00:00.000Z'),
+        payload: { subscriptionId },
+      },
+    });
+
+    const [execRes, failRes] = await Promise.all([
+      request(app)
+        .post(`/api/local/commands/${cmd.id}/executed`)
+        .set('X-Domain', domain)
+        .set('X-Activation-Code', activationCode)
+        .set('X-Device-Id', 'dev-conc-2')
+        .send({ status: 'executed', result: { success: true, message: 'Applied' } }),
+      request(app)
+        .post(`/api/local/commands/${cmd.id}/executed`)
+        .set('X-Domain', domain)
+        .set('X-Activation-Code', activationCode)
+        .set('X-Device-Id', 'dev-conc-2')
+        .send({
+          status: 'failed',
+          result: { success: false, errorCode: 'APPLY_ERR', message: 'Failed to apply' },
+        }),
+    ]);
+
+    const statuses = [execRes.status, failRes.status].sort((a, b) => a - b);
+    expect(statuses).toEqual([200, 409]);
+
+    const loser = execRes.status === 409 ? execRes : failRes;
+    expect(loser.body.errorCode).toBe('COMMAND_ALREADY_FINALIZED');
+
+    const finalCmd = await prisma.remoteCommand.findUnique({ where: { id: cmd.id } });
+    expect(['executed', 'failed']).toContain(finalCmd?.status);
+    expect(finalCmd?.deliveredAt?.toISOString()).toBe('2026-06-01T10:00:00.000Z');
+
+    const finalLogs = await prisma.subscriptionLog.count({
+      where: { remoteCommandId: cmd.id, eventType: { in: ['command.executed', 'command.failed'] } },
+    });
+    expect(finalLogs).toBe(1);
+  });
+
+  it('handles repeated identical final acknowledgments idempotently with one log and preserves final state against late delivered or conflicting acks', async () => {
+    const { subscriptionId, domain, activationCode } = await createClientWithSubscription();
+
+    const cmd = await prisma.remoteCommand.create({
+      data: {
+        subscriptionId,
+        commandType: 'kill_switch',
+        status: 'pending',
+        payload: { subscriptionId, reason: 'TEST' },
+      },
+    });
+
+    // Concurrent identical final acknowledgments
+    const [res1, res2] = await Promise.all([
+      request(app)
+        .post(`/api/local/commands/${cmd.id}/executed`)
+        .set('X-Domain', domain)
+        .set('X-Activation-Code', activationCode)
+        .set('X-Device-Id', 'dev-conc-3')
+        .send({
+          status: 'failed',
+          result: { success: false, errorCode: 'IO_ERR', message: 'Initial failure' },
+        }),
+      request(app)
+        .post(`/api/local/commands/${cmd.id}/executed`)
+        .set('X-Domain', domain)
+        .set('X-Activation-Code', activationCode)
+        .set('X-Device-Id', 'dev-conc-3')
+        .send({
+          status: 'failed',
+          result: { success: false, errorCode: 'OTHER_ERR', message: 'Duplicate failure' },
+        }),
+    ]);
+
+    expect(res1.status).toBe(200);
+    expect(res2.status).toBe(200);
+    expect(res1.body.data.status).toBe('failed');
+    expect(res2.body.data.status).toBe('failed');
+
+    const afterIdentical = await prisma.remoteCommand.findUnique({ where: { id: cmd.id } });
+    expect(afterIdentical?.status).toBe('failed');
+
+    const execLogs = await prisma.subscriptionLog.count({
+      where: { remoteCommandId: cmd.id, eventType: { in: ['command.executed', 'command.failed'] } },
+    });
+    expect(execLogs).toBe(1);
+
+    // Late delivered must not overwrite failed or create command.delivered log
+    const lateDelivered = await request(app)
+      .post(`/api/local/commands/${cmd.id}/delivered`)
+      .set('X-Domain', domain)
+      .set('X-Activation-Code', activationCode)
+      .set('X-Device-Id', 'dev-conc-3')
+      .send({});
+    expect(lateDelivered.status).toBe(200);
+    expect(lateDelivered.body.data.status).toBe('failed');
+
+    const deliveredLogs = await prisma.subscriptionLog.count({
+      where: { remoteCommandId: cmd.id, eventType: 'command.delivered' },
+    });
+    expect(deliveredLogs).toBe(0);
+
+    // Conflicting final acknowledgment must return 409 and never overwrite failed
+    const conflictRes = await request(app)
+      .post(`/api/local/commands/${cmd.id}/executed`)
+      .set('X-Domain', domain)
+      .set('X-Activation-Code', activationCode)
+      .set('X-Device-Id', 'dev-conc-3')
+      .send({ status: 'executed', result: { success: true, message: 'Should not overwrite' } });
+    expect(conflictRes.status).toBe(409);
+    expect(conflictRes.body.errorCode).toBe('COMMAND_ALREADY_FINALIZED');
+
+    const finalCmd = await prisma.remoteCommand.findUnique({ where: { id: cmd.id } });
+    expect(finalCmd?.status).toBe('failed');
+    expect(finalCmd?.errorMessage).toBe(afterIdentical?.errorMessage);
+  });
 });

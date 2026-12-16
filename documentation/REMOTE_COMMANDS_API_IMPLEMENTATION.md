@@ -54,8 +54,8 @@ openssl pkey -in cloud-signing-private.pem -pubout -out cloud-signing-public.pem
 Commands are created transactionally inside `prisma.$transaction` alongside business updates:
 
 - **Subscription updates (`PATCH /api/clients/:clientId/subscription`):**
-  - Transitioning `status` to `suspended` or `expired` enqueues `kill_switch`.
-  - Changes to LAN settings, WAN settings, dates, `domain`, `activationCode`, or reactivation (`status` back to `active`) enqueue `sync_package`.
+  - Transitioning `status` to `suspended` enqueues `kill_switch`.
+  - Transitioning `status` to `expired` or `active`, or changing LAN settings, WAN settings, dates, `domain`, or `activationCode`, enqueues `sync_package`.
   - Rotating `activationCode` resets `deviceId = null` and `bindingStatus = 'unbound'` and logs `subscription.credentials_rotated`.
 - **Client updates (`PATCH /api/clients/:clientId`):**
   - Transitioning client `status` from `active` to `suspended` enqueues `kill_switch` (if the client has a subscription).
