@@ -32,25 +32,16 @@ import {
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { useToast } from '@/hooks/use-toast';
+import { ApiError } from '@/lib/api';
+import { clientsApi } from '@/services/clients.api';
+import { subscriptionsApi } from '@/services/subscriptions.api';
+import type { Client } from '@/types/client';
 import type {
   Subscription,
   SubscriptionClientOption,
   SubscriptionFormValues,
   SubscriptionStatus,
 } from '@/types/subscription';
-
-export interface SubscriptionsPageProps {
-  initialSubscriptions?: Subscription[];
-  clients?: SubscriptionClientOption[];
-  isLoading?: boolean;
-  onSaveSubscription?: (
-    values: SubscriptionFormValues,
-    editingSubscription?: Subscription | null
-  ) => Promise<void>;
-}
-
-const EMPTY_SUBSCRIPTIONS: Subscription[] = [];
-const EMPTY_CLIENTS: SubscriptionClientOption[] = [];
 
 const navItems: NavItem[] = [
   {
@@ -105,36 +96,77 @@ function formatDate(value: string): string {
   });
 }
 
-export function SubscriptionsPage({
-  initialSubscriptions = EMPTY_SUBSCRIPTIONS,
-  clients = EMPTY_CLIENTS,
-  isLoading = false,
-  onSaveSubscription,
-}: SubscriptionsPageProps) {
+function enrichWithClient(subscription: Subscription, client?: Client): Subscription {
+  if (!client) return subscription;
+  return {
+    ...subscription,
+    clientName: client.name,
+    clientStatus: client.status,
+  };
+}
+
+export function SubscriptionsPage() {
   const { toast } = useToast();
 
+  const [clients, setClients] = React.useState<Client[]>([]);
+  const [subscriptions, setSubscriptions] = React.useState<Subscription[]>([]);
+  const [isLoading, setIsLoading] = React.useState(true);
   const [searchQuery, setSearchQuery] = React.useState('');
   const [statusFilter, setStatusFilter] = React.useState<'all' | SubscriptionStatus>('all');
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   const [formDialogOpen, setFormDialogOpen] = React.useState(false);
   const [editingSubscription, setEditingSubscription] = React.useState<Subscription | null>(null);
+  const [serverErrors, setServerErrors] = React.useState<Record<string, string> | undefined>();
+  const [apiError, setApiError] = React.useState<string | null>(null);
 
   const [detailsOpen, setDetailsOpen] = React.useState(false);
   const [selectedSubscription, setSelectedSubscription] = React.useState<Subscription | null>(null);
 
+  const fetchSubscriptionsData = React.useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const loadedClients = await clientsApi.list();
+      setClients(loadedClients);
+
+      const loadedSubs = await Promise.all(
+        loadedClients.map(async (client) => {
+          const sub = await subscriptionsApi.findByClientId(client.id);
+          return sub ? enrichWithClient(sub, client) : null;
+        })
+      );
+
+      setSubscriptions(loadedSubs.filter((item): item is Subscription => item !== null));
+    } catch (error) {
+      const message =
+        error instanceof ApiError ? error.message : 'تعذر تحميل بيانات الاشتراكات من الخادم.';
+      toast({
+        variant: 'destructive',
+        title: 'تعذر تحميل الاشتراكات',
+        description: message,
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  }, [toast]);
+
+  React.useEffect(() => {
+    void fetchSubscriptionsData();
+  }, [fetchSubscriptionsData]);
+
   const clientOptions = React.useMemo<SubscriptionClientOption[]>(() => {
-    const subscribedClientIds = new Set(initialSubscriptions.map((sub) => sub.clientId));
+    const subscribedClientIds = new Set(subscriptions.map((sub) => sub.clientId));
     return clients.map((client) => ({
-      ...client,
-      hasSubscription: client.hasSubscription ?? subscribedClientIds.has(client.id),
+      id: client.id,
+      name: client.name,
+      hasSubscription: subscribedClientIds.has(client.id),
     }));
-  }, [clients, initialSubscriptions]);
+  }, [clients, subscriptions]);
 
   const filteredSubscriptions = React.useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
 
-    return initialSubscriptions.filter((sub) => {
+    return subscriptions.filter((sub) => {
       const matchesStatus = statusFilter === 'all' || sub.status === statusFilter;
       if (!matchesStatus) return false;
 
@@ -147,7 +179,7 @@ export function SubscriptionsPage({
         (sub.deviceId ?? '').toLowerCase().includes(query)
       );
     });
-  }, [initialSubscriptions, searchQuery, statusFilter]);
+  }, [subscriptions, searchQuery, statusFilter]);
 
   const handleSelectNav = (id: string) => {
     const target = routeByNavId[id];
@@ -156,35 +188,87 @@ export function SubscriptionsPage({
     }
   };
 
+  const resetFormErrors = () => {
+    setServerErrors(undefined);
+    setApiError(null);
+  };
+
   const handleOpenAdd = () => {
     setEditingSubscription(null);
+    resetFormErrors();
     setFormDialogOpen(true);
   };
 
   const handleOpenEdit = (subscription: Subscription) => {
     setEditingSubscription(subscription);
+    resetFormErrors();
     setFormDialogOpen(true);
   };
 
-  const handleOpenDetails = (subscription: Subscription) => {
+  const handleOpenDetails = async (subscription: Subscription) => {
     setSelectedSubscription(subscription);
     setDetailsOpen(true);
+
+    try {
+      const freshSub = await subscriptionsApi.getByClientId(subscription.clientId);
+      const matchingClient = clients.find((c) => c.id === subscription.clientId);
+      setSelectedSubscription(enrichWithClient(freshSub, matchingClient));
+    } catch (error) {
+      const message =
+        error instanceof ApiError ? error.message : 'تعذر تحديث تفاصيل الاشتراك من الخادم.';
+      toast({
+        variant: 'destructive',
+        title: 'تعذر جلب تفاصيل الاشتراك',
+        description: message,
+      });
+    }
   };
 
   const handleFormSubmit = async (values: SubscriptionFormValues) => {
-    if (!onSaveSubscription) {
-      toast({
-        title: 'واجهة جاهزة للربط',
-        description: 'هذه المرحلة مخصصة للواجهة فقط؛ سيتم الحفظ الفعلي عند ربط واجهة برمجة التطبيقات.',
-      });
-      return;
-    }
-
     setIsSubmitting(true);
+    resetFormErrors();
+
     try {
-      await onSaveSubscription(values, editingSubscription);
+      if (editingSubscription) {
+        const updated = await subscriptionsApi.update(editingSubscription.clientId, values);
+        const matchingClient = clients.find((c) => c.id === editingSubscription.clientId);
+        if (selectedSubscription?.id === editingSubscription.id) {
+          setSelectedSubscription(enrichWithClient(updated, matchingClient));
+        }
+      } else {
+        const clientId = Number(values.clientId);
+        await subscriptionsApi.create(clientId, values);
+      }
+
+      await fetchSubscriptionsData();
+
+      toast({
+        title: editingSubscription ? 'تم تحديث الاشتراك' : 'تم إنشاء الاشتراك',
+        description: editingSubscription
+          ? `تم حفظ تعديلات الاشتراك للدومين "${values.domain}".`
+          : `تم تسجيل الاشتراك للدومين "${values.domain}" في قاعدة البيانات.`,
+      });
+
       setFormDialogOpen(false);
       setEditingSubscription(null);
+    } catch (error) {
+      if (error instanceof ApiError) {
+        setServerErrors(error.fieldErrors);
+        setApiError(error.message);
+        toast({
+          variant: 'destructive',
+          title: 'فشل حفظ الاشتراك',
+          description: error.message,
+        });
+      } else {
+        const fallback = 'حدث خطأ غير متوقع أثناء حفظ بيانات الاشتراك.';
+        setApiError(fallback);
+        toast({
+          variant: 'destructive',
+          title: 'فشل حفظ الاشتراك',
+          description: fallback,
+        });
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -256,7 +340,7 @@ export function SubscriptionsPage({
             tooltip="عرض التفاصيل"
             variant="ghost"
             size="sm"
-            onClick={() => handleOpenDetails(row)}
+            onClick={() => void handleOpenDetails(row)}
           >
             <Eye className="h-4 w-4" />
           </IconButton>
@@ -343,7 +427,7 @@ export function SubscriptionsPage({
               emptyDescription={
                 hasFilters
                   ? 'جرّب تغيير عبارة البحث أو إزالة فلتر الحالة.'
-                  : 'ستظهر الاشتراكات هنا عند ربط الواجهة بواجهة برمجة التطبيقات.'
+                  : 'اضغط على "إضافة اشتراك" لإنشاء اشتراك لعميل مسجل.'
               }
             />
           </div>
@@ -354,11 +438,16 @@ export function SubscriptionsPage({
         open={formDialogOpen}
         onOpenChange={(open) => {
           setFormDialogOpen(open);
-          if (!open) setEditingSubscription(null);
+          if (!open) {
+            setEditingSubscription(null);
+            resetFormErrors();
+          }
         }}
         subscription={editingSubscription}
         clients={clientOptions}
         isSubmitting={isSubmitting}
+        serverErrors={serverErrors}
+        apiError={apiError}
         onSubmit={handleFormSubmit}
       />
 
