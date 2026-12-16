@@ -27,6 +27,14 @@ export interface Subscription {
   wanEnabled: boolean;
   checkIntervalMinutes: number;
   isActive: boolean;
+  lastCommand?: {
+    id: number;
+    commandType: 'sync_package' | 'kill_switch';
+    status: 'pending' | 'delivered' | 'executed' | 'failed';
+    errorMessage: string | null;
+    createdAt: string;
+    executedAt: string | null;
+  } | null;
   createdAt: string;
   updatedAt: string;
 }

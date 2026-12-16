@@ -14,6 +14,7 @@ import {
 import { EmptyState, LoadingState, StatusBadge, type StatusType } from '@/components/data-display';
 import { AppLayout, PageHeader, type NavItem } from '@/components/layout';
 import { SubscriptionFormDialog } from '@/components/subscriptions';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { ApiError } from '@/lib/api';
@@ -200,7 +201,43 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
             }
           />
         ) : (
-          <section className="overflow-hidden rounded-control border border-border">
+          <div className="space-y-4">
+            {subscription.lastCommand &&
+            (subscription.lastCommand.status === 'pending' ||
+              subscription.lastCommand.status === 'delivered') ? (
+              <Alert variant="warning">
+                <AlertTitle>الاشتراك بانتظار تطبيق التعديلات على جهاز العميل</AlertTitle>
+                <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    تم اعتماد التعديلات في السحابة، وما زال الأمر (#{subscription.lastCommand.id}) بانتظار
+                    استلامه وتنفيذه من المنظومة المحلية لدى العميل.
+                  </span>
+                  <Button variant="outline" size="sm" asChild>
+                    <a href={`/remote-commands/${subscription.lastCommand.id}`}>متابعة الأمر</a>
+                  </Button>
+                </AlertDescription>
+              </Alert>
+            ) : subscription.lastCommand?.status === 'failed' ? (
+              <Alert variant="destructive">
+                <AlertTitle>
+                  فشل تطبيق آخر تعديل على جهاز العميل — لم يُطبّق التعديل
+                </AlertTitle>
+                <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    {subscription.lastCommand.commandType === 'sync_package'
+                      ? 'تمت إعادة بيانات الاشتراك في السحابة إلى آخر وضع مطبّق بنجاح على الجهاز. '
+                      : ''}
+                    {subscription.lastCommand.errorMessage ||
+                      `تعذر تنفيذ الأمر (#${subscription.lastCommand.id}) على الجهاز المحلي.`}
+                  </span>
+                  <Button variant="outline" size="sm" asChild>
+                    <a href={`/remote-commands/${subscription.lastCommand.id}`}>عرض التفاصيل</a>
+                  </Button>
+                </AlertDescription>
+              </Alert>
+            ) : null}
+
+            <section className="overflow-hidden rounded-control border border-border">
             {/* Row 1: 4-Column Hairline KPI Strip */}
             <div className="grid grid-cols-1 divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-x-reverse lg:grid-cols-4 lg:divide-y-0">
               <div className="p-6">
@@ -411,6 +448,7 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
               </div>
             </div>
           </section>
+          </div>
         )}
       </div>
 

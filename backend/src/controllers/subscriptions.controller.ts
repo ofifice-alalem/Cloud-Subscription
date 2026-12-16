@@ -11,9 +11,20 @@ import {
   validateUpdateSubscriptionInput,
 } from '../validators/subscription.validator';
 
-type SubscriptionWithPackage = Subscription & { package: Package };
+type SubscriptionWithPackage = Subscription & {
+  package: Package;
+  remoteCommands?: Array<{
+    id: number;
+    commandType: string;
+    status: string;
+    errorMessage: string | null;
+    createdAt: Date;
+    executedAt: Date | null;
+  }>;
+};
 
 function formatSubscriptionResponse(record: SubscriptionWithPackage) {
+  const latestCmd = record.remoteCommands?.[0] ?? null;
   return {
     id: record.id,
     clientId: record.clientId,
@@ -33,6 +44,16 @@ function formatSubscriptionResponse(record: SubscriptionWithPackage) {
     wanEnabled: record.package.wanEnabled,
     checkIntervalMinutes: record.package.checkIntervalMinutes,
     isActive: record.package.isActive,
+    lastCommand: latestCmd
+      ? {
+          id: latestCmd.id,
+          commandType: latestCmd.commandType,
+          status: latestCmd.status,
+          errorMessage: latestCmd.errorMessage,
+          createdAt: latestCmd.createdAt,
+          executedAt: latestCmd.executedAt,
+        }
+      : null,
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
   };
@@ -97,7 +118,21 @@ export async function getClientSubscription(req: Request, res: Response): Promis
 
     const subscription = await prisma.subscription.findUnique({
       where: { clientId },
-      include: { package: true },
+      include: {
+        package: true,
+        remoteCommands: {
+          orderBy: { id: 'desc' },
+          take: 1,
+          select: {
+            id: true,
+            commandType: true,
+            status: true,
+            errorMessage: true,
+            createdAt: true,
+            executedAt: true,
+          },
+        },
+      },
     });
 
     if (!subscription) {
@@ -326,7 +361,24 @@ export async function updateClientSubscription(req: Request, res: Response): Pro
         );
       }
 
-      return refreshed;
+      return tx.subscription.findUniqueOrThrow({
+        where: { id: refreshed.id },
+        include: {
+          package: true,
+          remoteCommands: {
+            orderBy: { id: 'desc' },
+            take: 1,
+            select: {
+              id: true,
+              commandType: true,
+              status: true,
+              errorMessage: true,
+              createdAt: true,
+              executedAt: true,
+            },
+          },
+        },
+      });
     });
 
     res.status(200).json({

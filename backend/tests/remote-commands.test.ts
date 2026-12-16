@@ -877,4 +877,68 @@ describe('Remote Commands Cloud API (/api/local/*)', () => {
       .send({});
     expect(afterExpiryRes.status).toBe(200);
   });
+
+  it('rolls back package/subscription to last executed sync_package when a newer sync_package fails on the device', async () => {
+    const sub = await createClientWithSubscription();
+
+    // 1. Seed a baseline executed sync_package (maxLanDevices = 6)
+    await request(app)
+      .patch(`/api/clients/${sub.clientId}/subscription`)
+      .send({ maxLanDevices: 6 })
+      .expect(200);
+
+    const poll1 = await request(app)
+      .get('/api/local/commands/pending')
+      .set('X-Domain', sub.domain)
+      .set('X-Activation-Code', sub.activationCode)
+      .set('X-Device-Id', 'dev-rollback-1')
+      .expect(200);
+    const baseCmdId = poll1.body.data.commands[0].commandId as number;
+
+    await request(app)
+      .post(`/api/local/commands/${baseCmdId}/executed`)
+      .set('X-Domain', sub.domain)
+      .set('X-Activation-Code', sub.activationCode)
+      .set('X-Device-Id', 'dev-rollback-1')
+      .send({ status: 'executed', result: { success: true, message: 'Applied 6' } })
+      .expect(200);
+
+    // 2. Admin updates maxLanDevices to 20 -> creates new sync_package
+    await request(app)
+      .patch(`/api/clients/${sub.clientId}/subscription`)
+      .send({ maxLanDevices: 20 })
+      .expect(200);
+
+    const poll2 = await request(app)
+      .get('/api/local/commands/pending')
+      .set('X-Domain', sub.domain)
+      .set('X-Activation-Code', sub.activationCode)
+      .set('X-Device-Id', 'dev-rollback-1')
+      .expect(200);
+    const failedCmdId = poll2.body.data.commands[0].commandId as number;
+
+    // 3. Device reports failed on the new command
+    await request(app)
+      .post(`/api/local/commands/${failedCmdId}/executed`)
+      .set('X-Domain', sub.domain)
+      .set('X-Activation-Code', sub.activationCode)
+      .set('X-Device-Id', 'dev-rollback-1')
+      .send({
+        status: 'failed',
+        result: {
+          success: false,
+          errorCode: 'LOCAL_STORAGE_WRITE_FAILED',
+          message: 'Disk full',
+        },
+      })
+      .expect(200);
+
+    // 4. Verify Cloud rolled back maxLanDevices to 6 and lastCommand reflects failed
+    const subRes = await request(app)
+      .get(`/api/clients/${sub.clientId}/subscription`)
+      .expect(200);
+    expect(subRes.body.data.maxLanDevices).toBe(6);
+    expect(subRes.body.data.lastCommand.id).toBe(failedCmdId);
+    expect(subRes.body.data.lastCommand.status).toBe('failed');
+  });
 });

@@ -477,6 +477,77 @@ export async function reportCommandExecuted(req: Request, res: Response): Promis
           where: { id: commandId },
         });
 
+        // If the latest sync_package failed on the local device, roll back Cloud package/subscription
+        // to the last successfully executed sync_package snapshot (without enqueueing a new command).
+        if (status === 'failed' && finalized?.commandType === 'sync_package') {
+          const newerCommand = await tx.remoteCommand.findFirst({
+            where: {
+              subscriptionId: ctx.subscription.id,
+              id: { gt: commandId },
+            },
+            select: { id: true },
+          });
+
+          if (!newerCommand) {
+            const lastExecutedSync = await tx.remoteCommand.findFirst({
+              where: {
+                subscriptionId: ctx.subscription.id,
+                commandType: 'sync_package',
+                status: 'executed',
+                id: { lt: commandId },
+              },
+              orderBy: { id: 'desc' },
+              select: { payload: true },
+            });
+
+            const snap = lastExecutedSync?.payload as
+              | {
+                  status?: 'active' | 'suspended' | 'expired';
+                  startsAt?: string;
+                  expiresAt?: string | null;
+                  lan?: { enabled?: boolean; maxDevices?: number };
+                  wan?: { enabled?: boolean; checkIntervalMinutes?: number };
+                }
+              | null
+              | undefined;
+
+            if (snap && typeof snap === 'object') {
+              if (snap.lan || snap.wan) {
+                await tx.package.update({
+                  where: { id: ctx.package.id },
+                  data: {
+                    ...(typeof snap.lan?.enabled === 'boolean'
+                      ? { lanEnabled: snap.lan.enabled }
+                      : {}),
+                    ...(typeof snap.lan?.maxDevices === 'number'
+                      ? { maxLanDevices: snap.lan.maxDevices }
+                      : {}),
+                    ...(typeof snap.wan?.enabled === 'boolean'
+                      ? { wanEnabled: snap.wan.enabled }
+                      : {}),
+                    ...(typeof snap.wan?.checkIntervalMinutes === 'number'
+                      ? { checkIntervalMinutes: snap.wan.checkIntervalMinutes }
+                      : {}),
+                  },
+                });
+              }
+
+              if (snap.status || snap.startsAt !== undefined || snap.expiresAt !== undefined) {
+                await tx.subscription.update({
+                  where: { id: ctx.subscription.id },
+                  data: {
+                    ...(snap.status ? { status: snap.status } : {}),
+                    ...(snap.startsAt ? { startsAt: new Date(snap.startsAt) } : {}),
+                    ...(snap.expiresAt !== undefined
+                      ? { expiresAt: snap.expiresAt ? new Date(snap.expiresAt) : null }
+                      : {}),
+                  },
+                });
+              }
+            }
+          }
+        }
+
         return { kind: 'ok' as const, command: finalized! };
       }
 

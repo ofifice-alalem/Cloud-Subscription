@@ -249,7 +249,29 @@ export function SubscriptionsPage() {
       className: 'whitespace-nowrap',
       cell: (row) => {
         const badge = subscriptionStatusConfig[row.status];
-        return <StatusBadge status={badge.status} label={badge.label} />;
+        const cmd = row.lastCommand;
+        return (
+          <div className="flex flex-col items-start gap-1">
+            <StatusBadge status={badge.status} label={badge.label} />
+            {cmd && (cmd.status === 'pending' || cmd.status === 'delivered') ? (
+              <a
+                href={`/remote-commands/${cmd.id}`}
+                className="text-[11px] font-medium text-warning hover:underline"
+              >
+                بانتظار تطبيق الجهاز (#{cmd.id})
+              </a>
+            ) : cmd?.status === 'failed' ? (
+              <a
+                href={`/remote-commands/${cmd.id}`}
+                className="text-[11px] font-medium text-destructive hover:underline"
+              >
+                فشل التطبيق على الجهاز (#{cmd.id})
+              </a>
+            ) : cmd?.status === 'executed' ? (
+              <span className="text-[11px] text-muted-foreground">متزامن مع الجهاز</span>
+            ) : null}
+          </div>
+        );
       },
     },
     {
