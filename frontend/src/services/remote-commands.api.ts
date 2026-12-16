@@ -13,7 +13,10 @@ export interface ListRemoteCommandsParams {
 }
 
 export const remoteCommandsApi = {
-  list(params: ListRemoteCommandsParams = {}): Promise<RemoteCommandsListResult> {
+  list(
+    params: ListRemoteCommandsParams = {},
+    options?: { signal?: AbortSignal }
+  ): Promise<RemoteCommandsListResult> {
     const query = new URLSearchParams();
     if (params.search && params.search.trim()) {
       query.set('search', params.search.trim());
@@ -30,11 +33,15 @@ export const remoteCommandsApi = {
 
     const qs = query.toString();
     return apiRequest<RemoteCommandsListResult>(
-      qs ? `/api/remote-commands?${qs}` : '/api/remote-commands'
+      qs ? `/api/remote-commands?${qs}` : '/api/remote-commands',
+      options?.signal ? { signal: options.signal } : undefined
     );
   },
 
-  getById(commandId: number): Promise<RemoteCommandRecord> {
-    return apiRequest<RemoteCommandRecord>(`/api/remote-commands/${commandId}`);
+  getById(commandId: number, options?: { signal?: AbortSignal }): Promise<RemoteCommandRecord> {
+    return apiRequest<RemoteCommandRecord>(
+      `/api/remote-commands/${commandId}`,
+      options?.signal ? { signal: options.signal } : undefined
+    );
   },
 };

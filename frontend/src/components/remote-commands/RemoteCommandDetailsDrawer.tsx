@@ -1,5 +1,10 @@
 import { AlertCircle, Clock, FileCode2, History, Server } from 'lucide-react';
-import { EmptyState, StatusBadge, type StatusType } from '@/components/data-display';
+import {
+  EmptyState,
+  LoadingState,
+  StatusBadge,
+  type StatusType,
+} from '@/components/data-display';
 import {
   Drawer,
   DrawerContent,
@@ -8,6 +13,7 @@ import {
   DrawerTitle,
 } from '@/components/overlays';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import type {
   RemoteCommandRecord,
   RemoteCommandStatus,
@@ -18,6 +24,10 @@ export interface RemoteCommandDetailsDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   command: RemoteCommandRecord | null;
+  commandId?: number | null;
+  isLoading?: boolean;
+  errorMessage?: string | null;
+  onRetry?: () => void;
 }
 
 const commandStatusMap: Record<RemoteCommandStatus, { status: StatusType; label: string }> = {
@@ -46,8 +56,13 @@ export function RemoteCommandDetailsDrawer({
   open,
   onOpenChange,
   command,
+  commandId,
+  isLoading = false,
+  errorMessage = null,
+  onRetry,
 }: RemoteCommandDetailsDrawerProps) {
   const statusInfo = command ? commandStatusMap[command.status] : null;
+  const activeId = command?.id ?? commandId ?? null;
 
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
@@ -55,7 +70,7 @@ export function RemoteCommandDetailsDrawer({
         <DrawerHeader className="border-b border-border pb-4 text-start">
           <div className="flex flex-wrap items-center justify-between gap-2 pe-8">
             <DrawerTitle>
-              {command ? `تفاصيل الأمر #${command.id}` : 'تفاصيل الأمر'}
+              {activeId ? `تفاصيل الأمر #${activeId}` : 'تفاصيل الأمر'}
             </DrawerTitle>
             {statusInfo ? (
               <StatusBadge status={statusInfo.status} label={statusInfo.label} />
@@ -66,7 +81,22 @@ export function RemoteCommandDetailsDrawer({
           </DrawerDescription>
         </DrawerHeader>
 
-        {!command ? (
+        {isLoading ? (
+          <LoadingState label="جارٍ تحميل تفاصيل الأمر..." />
+        ) : errorMessage ? (
+          <EmptyState
+            icon={<AlertCircle className="h-6 w-6 text-destructive" />}
+            title="تعذر تحميل تفاصيل الأمر"
+            description={errorMessage}
+            action={
+              onRetry ? (
+                <Button variant="outline" onClick={onRetry}>
+                  إعادة المحاولة
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : !command ? (
           <EmptyState
             title="لا يوجد أمر محدد"
             description="اختر أمراً من الجدول لعرض تفاصيله."

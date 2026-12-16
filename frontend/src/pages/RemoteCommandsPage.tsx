@@ -84,58 +84,130 @@ export function RemoteCommandsPage() {
   const [total, setTotal] = React.useState(0);
 
   const [selectedCommand, setSelectedCommand] = React.useState<RemoteCommandRecord | null>(null);
+  const [selectedCommandId, setSelectedCommandId] = React.useState<number | null>(null);
+  const [detailsLoading, setDetailsLoading] = React.useState(false);
+  const [detailsError, setDetailsError] = React.useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = React.useState(false);
 
+  const listRequestSeqRef = React.useRef(0);
+  const listAbortRef = React.useRef<AbortController | null>(null);
+  const detailsRequestSeqRef = React.useRef(0);
+  const detailsAbortRef = React.useRef<AbortController | null>(null);
+
   const loadCommands = React.useCallback(async () => {
+    listAbortRef.current?.abort();
+    const controller = new AbortController();
+    listAbortRef.current = controller;
+    const requestId = ++listRequestSeqRef.current;
+
     setIsLoading(true);
     setErrorMessage(null);
     try {
-      const result = await remoteCommandsApi.list({
-        search: searchQuery.trim() || undefined,
-        status: statusFilter,
-        page,
-        pageSize: PAGE_SIZE,
-      });
+      const result = await remoteCommandsApi.list(
+        {
+          search: searchQuery.trim() || undefined,
+          status: statusFilter,
+          page,
+          pageSize: PAGE_SIZE,
+        },
+        { signal: controller.signal }
+      );
+
+      if (controller.signal.aborted || requestId !== listRequestSeqRef.current) {
+        return;
+      }
 
       setCommands(result.commands);
       setStats(result.stats);
       setTotal(result.total);
     } catch (error) {
+      if (controller.signal.aborted || requestId !== listRequestSeqRef.current) {
+        return;
+      }
       const message =
         error instanceof ApiError
           ? error.message
           : 'تعذر تحميل قائمة الأوامر عن بُعد من الخادم.';
       setErrorMessage(message);
     } finally {
-      setIsLoading(false);
+      if (requestId === listRequestSeqRef.current && !controller.signal.aborted) {
+        setIsLoading(false);
+      }
     }
   }, [page, searchQuery, statusFilter]);
 
   React.useEffect(() => {
     void loadCommands();
+    return () => {
+      listAbortRef.current?.abort();
+    };
   }, [loadCommands]);
 
-  const handleOpenDetails = React.useCallback(
-    async (record: RemoteCommandRecord) => {
-      setSelectedCommand(record);
+  React.useEffect(() => {
+    return () => {
+      detailsAbortRef.current?.abort();
+    };
+  }, []);
+
+  const fetchCommandDetails = React.useCallback(
+    async (commandId: number) => {
+      detailsAbortRef.current?.abort();
+      const controller = new AbortController();
+      detailsAbortRef.current = controller;
+      const requestId = ++detailsRequestSeqRef.current;
+
+      setSelectedCommandId(commandId);
+      setSelectedCommand(null);
+      setDetailsError(null);
+      setDetailsLoading(true);
       setDetailsOpen(true);
+
       try {
-        const details = await remoteCommandsApi.getById(record.id);
+        const details = await remoteCommandsApi.getById(commandId, {
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted || requestId !== detailsRequestSeqRef.current) {
+          return;
+        }
         setSelectedCommand(details);
       } catch (error) {
+        if (controller.signal.aborted || requestId !== detailsRequestSeqRef.current) {
+          return;
+        }
         const message =
           error instanceof ApiError
             ? error.message
             : 'تعذر تحميل تفاصيل الأمر من الخادم.';
+        setDetailsError(message);
         toast({
           variant: 'destructive',
           title: 'تعذر تحميل التفاصيل',
           description: message,
         });
+      } finally {
+        if (requestId === detailsRequestSeqRef.current && !controller.signal.aborted) {
+          setDetailsLoading(false);
+        }
       }
     },
     [toast]
   );
+
+  const handleOpenDetails = React.useCallback(
+    (record: RemoteCommandRecord) => {
+      void fetchCommandDetails(record.id);
+    },
+    [fetchCommandDetails]
+  );
+
+  const handleDetailsOpenChange = React.useCallback((open: boolean) => {
+    setDetailsOpen(open);
+    if (!open) {
+      detailsRequestSeqRef.current += 1;
+      detailsAbortRef.current?.abort();
+      setDetailsLoading(false);
+    }
+  }, []);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -345,8 +417,16 @@ export function RemoteCommandsPage() {
 
       <RemoteCommandDetailsDrawer
         open={detailsOpen}
-        onOpenChange={setDetailsOpen}
+        onOpenChange={handleDetailsOpenChange}
         command={selectedCommand}
+        commandId={selectedCommandId}
+        isLoading={detailsLoading}
+        errorMessage={detailsError}
+        onRetry={
+          selectedCommandId !== null
+            ? () => void fetchCommandDetails(selectedCommandId)
+            : undefined
+        }
       />
     </AppLayout>
   );
