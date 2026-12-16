@@ -2,6 +2,10 @@ import { Prisma } from '@prisma/client';
 import { Request, Response } from 'express';
 import { prisma } from '../config/database';
 import {
+  enqueueKillSwitchCommand,
+  enqueueSyncPackageCommand,
+} from '../services/remote-commands.service';
+import {
   parseClientId,
   validateCreateClientInput,
   validateUpdateClientInput,
@@ -105,10 +109,42 @@ export async function updateClient(req: Request, res: Response): Promise<void> {
   }
 
   try {
-    const client = await prisma.client.update({
-      where: { id },
-      data: validation.data,
+    const client = await prisma.$transaction(async (tx) => {
+      const existing = await tx.client.findUnique({ where: { id } });
+      if (!existing) {
+        return null;
+      }
+
+      const updated = await tx.client.update({
+        where: { id },
+        data: validation.data,
+      });
+
+      if (existing.status === 'active' && updated.status === 'suspended') {
+        const sub = await tx.subscription.findUnique({ where: { clientId: id } });
+        if (sub) {
+          await enqueueKillSwitchCommand(tx, sub, 'Client suspended', 'client.suspended');
+        }
+      } else if (existing.status === 'suspended' && updated.status === 'active') {
+        const sub = await tx.subscription.findUnique({
+          where: { clientId: id },
+          include: { package: true },
+        });
+        if (sub && sub.status === 'active') {
+          await enqueueSyncPackageCommand(tx, sub, sub.package, 'client.reactivated');
+        }
+      }
+
+      return updated;
     });
+
+    if (!client) {
+      res.status(404).json({
+        status: 'error',
+        message: 'Client not found',
+      });
+      return;
+    }
 
     res.status(200).json({
       status: 'ok',

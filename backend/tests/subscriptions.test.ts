@@ -9,6 +9,12 @@ describe('Subscriptions API (/api/clients/:clientId/subscription)', () => {
 
   afterAll(async () => {
     if (createdClientIds.length > 0) {
+      await prisma.subscriptionLog.deleteMany({
+        where: { clientId: { in: createdClientIds } },
+      });
+      await prisma.remoteCommand.deleteMany({
+        where: { subscription: { clientId: { in: createdClientIds } } },
+      });
       await prisma.subscription.deleteMany({
         where: { clientId: { in: createdClientIds } },
       });

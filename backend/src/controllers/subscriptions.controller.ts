@@ -1,6 +1,10 @@
 import { Package, Prisma, Subscription } from '@prisma/client';
 import { Request, Response } from 'express';
 import { prisma } from '../config/database';
+import {
+  enqueueKillSwitchCommand,
+  enqueueSyncPackageCommand,
+} from '../services/remote-commands.service';
 import { parseClientId } from '../validators/client.validator';
 import {
   validateCreateSubscriptionInput,
@@ -219,28 +223,106 @@ export async function updateClientSubscription(req: Request, res: Response): Pro
         });
       }
 
-      if (Object.keys(validation.data.package).length > 0) {
+      const subInput = validation.data.subscription;
+      const pkgInput = validation.data.package;
+
+      const domainChanged =
+        subInput.domain !== undefined && subInput.domain !== existing.domain;
+      const activationCodeChanged =
+        subInput.activationCode !== undefined &&
+        subInput.activationCode !== existing.activationCode;
+
+      if (Object.keys(pkgInput).length > 0) {
         await tx.package.update({
           where: { id: existing.packageId },
-          data: validation.data.package,
+          data: pkgInput,
         });
       }
 
-      if (Object.keys(validation.data.subscription).length > 0) {
-        return tx.subscription.update({
-          where: { id: existing.id },
-          data: validation.data.subscription,
-          include: { package: true },
-        });
-      }
+      const subscriptionUpdateData: Prisma.SubscriptionUpdateInput = {
+        ...subInput,
+        ...(domainChanged || activationCodeChanged ? { bindingStatus: 'unbound' } : {}),
+        ...(activationCodeChanged ? { deviceId: null } : {}),
+      };
 
-      const refreshed = await tx.subscription.findUnique({
-        where: { id: existing.id },
-        include: { package: true },
-      });
+      const refreshed =
+        Object.keys(subscriptionUpdateData).length > 0
+          ? await tx.subscription.update({
+              where: { id: existing.id },
+              data: subscriptionUpdateData,
+              include: { package: true },
+            })
+          : await tx.subscription.findUnique({
+              where: { id: existing.id },
+              include: { package: true },
+            });
 
       if (!refreshed) {
         throw new HttpError(404, 'Subscription not found');
+      }
+
+      if (domainChanged || activationCodeChanged) {
+        await tx.subscriptionLog.create({
+          data: {
+            subscriptionId: refreshed.id,
+            clientId: refreshed.clientId,
+            packageId: refreshed.packageId,
+            eventType: 'subscription.credentials_rotated',
+            status: 'success',
+            message: 'Subscription domain or activation code rotated',
+            metadata: {
+              oldDomain: existing.domain,
+              newDomain: refreshed.domain,
+              activationCodeChanged,
+            },
+          },
+        });
+      }
+
+      const lanChanged =
+        (pkgInput.lanEnabled !== undefined &&
+          pkgInput.lanEnabled !== existing.package.lanEnabled) ||
+        (pkgInput.maxLanDevices !== undefined &&
+          pkgInput.maxLanDevices !== existing.package.maxLanDevices);
+
+      const wanChanged =
+        (pkgInput.wanEnabled !== undefined &&
+          pkgInput.wanEnabled !== existing.package.wanEnabled) ||
+        (pkgInput.checkIntervalMinutes !== undefined &&
+          pkgInput.checkIntervalMinutes !== existing.package.checkIntervalMinutes);
+
+      const datesChanged =
+        (subInput.startsAt !== undefined &&
+          subInput.startsAt.getTime() !== existing.startsAt.getTime()) ||
+        (subInput.expiresAt !== undefined &&
+          (subInput.expiresAt?.getTime() ?? null) !== (existing.expiresAt?.getTime() ?? null));
+
+      const statusChangedToSuspended =
+        existing.status !== 'suspended' && refreshed.status === 'suspended';
+      const statusChangedOther =
+        existing.status !== refreshed.status && refreshed.status !== 'suspended';
+
+      if (statusChangedToSuspended) {
+        await enqueueKillSwitchCommand(
+          tx,
+          refreshed,
+          'Subscription suspended',
+          'subscription.suspended'
+        );
+      } else if (
+        statusChangedOther ||
+        lanChanged ||
+        wanChanged ||
+        datesChanged ||
+        domainChanged ||
+        activationCodeChanged
+      ) {
+        await enqueueSyncPackageCommand(
+          tx,
+          refreshed,
+          refreshed.package,
+          statusChangedOther ? `subscription.${refreshed.status}` : 'subscription.updated'
+        );
       }
 
       return refreshed;
