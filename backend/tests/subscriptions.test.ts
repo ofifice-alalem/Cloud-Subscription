@@ -120,6 +120,34 @@ describe('Subscriptions API (/api/clients/:clientId/subscription)', () => {
     expect(secondRes.body.status).toBe('error');
   });
 
+  it('allows only one subscription when two concurrent POST requests target the same client', async () => {
+    const clientId = await createTestClient('عميل التزامن');
+    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+    const [res1, res2] = await Promise.all([
+      request(app)
+        .post(`/api/clients/${clientId}/subscription`)
+        .send({
+          domain: `conc1-${suffix}.local`,
+          activationCode: `ACT-CONC1-${suffix}`,
+          expiresAt: '2027-12-31T00:00:00.000Z',
+        }),
+      request(app)
+        .post(`/api/clients/${clientId}/subscription`)
+        .send({
+          domain: `conc2-${suffix}.local`,
+          activationCode: `ACT-CONC2-${suffix}`,
+          expiresAt: '2027-12-31T00:00:00.000Z',
+        }),
+    ]);
+
+    const statuses = [res1.status, res2.status].sort((a, b) => a - b);
+    expect(statuses).toEqual([201, 409]);
+
+    const count = await prisma.subscription.count({ where: { clientId } });
+    expect(count).toBe(1);
+  });
+
   it('updates LAN settings independently without affecting WAN, and updates WAN independently', async () => {
     const clientId = await createTestClient('عميل تحديث الخدمات');
     const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;

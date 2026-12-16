@@ -55,9 +55,16 @@ function handleControllerError(res: Response, error: unknown): void {
   }
 
   if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+    const target = String(error.meta?.target ?? '');
+    const isClientUnique =
+      target.includes('client_id') ||
+      target.includes('uq_subscriptions_client_id') ||
+      target.includes('uq_packages_client_name');
     res.status(409).json({
       status: 'error',
-      message: 'A subscription with the same domain, activationCode, or deviceId already exists',
+      message: isClientUnique
+        ? 'Client already has a subscription'
+        : 'A subscription with the same domain, activationCode, or deviceId already exists',
     });
     return;
   }
@@ -83,7 +90,7 @@ export async function getClientSubscription(req: Request, res: Response): Promis
       throw new HttpError(404, 'Client not found');
     }
 
-    const subscription = await prisma.subscription.findFirst({
+    const subscription = await prisma.subscription.findUnique({
       where: { clientId },
       include: { package: true },
     });
@@ -125,7 +132,7 @@ export async function createClientSubscription(req: Request, res: Response): Pro
         throw new HttpError(404, 'Client not found');
       }
 
-      const existing = await tx.subscription.findFirst({ where: { clientId } });
+      const existing = await tx.subscription.findUnique({ where: { clientId } });
       if (existing) {
         throw new HttpError(409, 'Client already has a subscription');
       }
@@ -152,6 +159,18 @@ export async function createClientSubscription(req: Request, res: Response): Pro
       data: formatSubscriptionResponse(created),
     });
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {
+      const existingAfterConflict = await prisma.subscription.findUnique({
+        where: { clientId },
+      });
+      if (existingAfterConflict) {
+        res.status(409).json({
+          status: 'error',
+          message: 'Client already has a subscription',
+        });
+        return;
+      }
+    }
     handleControllerError(res, error);
   }
 }
@@ -180,7 +199,7 @@ export async function updateClientSubscription(req: Request, res: Response): Pro
         throw new HttpError(404, 'Client not found');
       }
 
-      const existing = await tx.subscription.findFirst({ where: { clientId } });
+      const existing = await tx.subscription.findUnique({ where: { clientId } });
       if (!existing) {
         throw new HttpError(404, 'Subscription not found');
       }

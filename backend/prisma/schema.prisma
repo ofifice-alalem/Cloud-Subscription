@@ -53,7 +53,7 @@ model Client {
   updatedAt DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
 
   packages         Package[]
-  subscriptions    Subscription[]
+  subscription     Subscription?
   subscriptionLogs SubscriptionLog[]
 
   @@index([status], map: "idx_clients_status")
@@ -86,7 +86,7 @@ model Package {
 
 model Subscription {
   id             Int                @id @default(autoincrement()) @db.UnsignedInt
-  clientId       Int                @map("client_id") @db.UnsignedInt
+  clientId       Int                @unique(map: "uq_subscriptions_client_id") @map("client_id") @db.UnsignedInt
   packageId      Int                @map("package_id") @db.UnsignedInt
   domain         String             @unique(map: "uq_subscriptions_domain") @db.VarChar(255)
   activationCode String             @unique(map: "uq_subscriptions_activation_code") @map("activation_code") @db.VarChar(128)
@@ -104,7 +104,6 @@ model Subscription {
   remoteCommands   RemoteCommand[]
   subscriptionLogs SubscriptionLog[]
 
-  @@index([clientId], map: "idx_subscriptions_client_id")
   @@index([packageId, clientId], map: "idx_subscriptions_package_client")
   @@index([status, expiresAt], map: "idx_subscriptions_status_expires_at")
   @@map("subscriptions")
