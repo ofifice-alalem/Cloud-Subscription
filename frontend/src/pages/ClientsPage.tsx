@@ -23,13 +23,9 @@ import { AppLayout, PageHeader, type NavItem } from '@/components/layout';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { useToast } from '@/hooks/use-toast';
+import { ApiError } from '@/lib/api';
+import { clientsApi } from '@/services/clients.api';
 import type { Client, ClientFormValues, ClientStatus } from '@/types/client';
-
-export interface ClientsPageProps {
-  initialClients?: Client[];
-  isLoading?: boolean;
-  onSaveClient?: (values: ClientFormValues, editingClient?: Client | null) => Promise<Client | void>;
-}
 
 const navItems: NavItem[] = [
   {
@@ -58,34 +54,49 @@ const routeByNavId: Record<string, string> = {
   themes: '/themes',
 };
 
-const EMPTY_CLIENTS: Client[] = [];
-
 const clientStatusConfig: Record<ClientStatus, { status: StatusType; label: string }> = {
   active: { status: 'active', label: 'نشط' },
   suspended: { status: 'error', label: 'موقوف' },
 };
 
-export function ClientsPage({
-  initialClients = EMPTY_CLIENTS,
-  isLoading = false,
-  onSaveClient,
-}: ClientsPageProps) {
+export function ClientsPage() {
   const { toast } = useToast();
 
-  const [clients, setClients] = React.useState<Client[]>(initialClients);
+  const [clients, setClients] = React.useState<Client[]>([]);
+  const [isLoading, setIsLoading] = React.useState(true);
   const [searchQuery, setSearchQuery] = React.useState('');
   const [statusFilter, setStatusFilter] = React.useState<'all' | ClientStatus>('all');
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   const [formDialogOpen, setFormDialogOpen] = React.useState(false);
   const [editingClient, setEditingClient] = React.useState<Client | null>(null);
+  const [serverErrors, setServerErrors] = React.useState<Record<string, string> | undefined>();
+  const [apiError, setApiError] = React.useState<string | null>(null);
 
   const [detailsOpen, setDetailsOpen] = React.useState(false);
   const [selectedClient, setSelectedClient] = React.useState<Client | null>(null);
 
+  const fetchClients = React.useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const data = await clientsApi.list();
+      setClients(data);
+    } catch (error) {
+      const message =
+        error instanceof ApiError ? error.message : 'تعذر تحميل قائمة العملاء من الخادم.';
+      toast({
+        variant: 'destructive',
+        title: 'تعذر تحميل العملاء',
+        description: message,
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  }, [toast]);
+
   React.useEffect(() => {
-    setClients(initialClients);
-  }, [initialClients]);
+    void fetchClients();
+  }, [fetchClients]);
 
   const filteredClients = React.useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -111,74 +122,84 @@ export function ClientsPage({
     }
   };
 
+  const resetFormErrors = () => {
+    setServerErrors(undefined);
+    setApiError(null);
+  };
+
   const handleOpenAdd = () => {
     setEditingClient(null);
+    resetFormErrors();
     setFormDialogOpen(true);
   };
 
   const handleOpenEdit = (client: Client) => {
     setEditingClient(client);
+    resetFormErrors();
     setFormDialogOpen(true);
   };
 
-  const handleOpenDetails = (client: Client) => {
+  const handleOpenDetails = async (client: Client) => {
     setSelectedClient(client);
     setDetailsOpen(true);
+
+    try {
+      const freshClient = await clientsApi.getById(client.id);
+      setSelectedClient(freshClient);
+    } catch (error) {
+      const message =
+        error instanceof ApiError ? error.message : 'تعذر تحديث بيانات العميل من الخادم.';
+      toast({
+        variant: 'destructive',
+        title: 'تعذر جلب تفاصيل العميل',
+        description: message,
+      });
+    }
   };
 
   const handleFormSubmit = async (values: ClientFormValues) => {
     setIsSubmitting(true);
+    resetFormErrors();
+
     try {
-      if (onSaveClient) {
-        const saved = await onSaveClient(values, editingClient);
-        if (saved) {
-          setClients((prev) =>
-            editingClient
-              ? prev.map((item) => (item.id === editingClient.id ? saved : item))
-              : [saved, ...prev]
-          );
+      if (editingClient) {
+        const updated = await clientsApi.update(editingClient.id, values);
+        if (selectedClient?.id === editingClient.id) {
+          setSelectedClient(updated);
         }
       } else {
-        const now = new Date().toISOString();
-        if (editingClient) {
-          const updated: Client = {
-            ...editingClient,
-            name: values.name,
-            phone: values.phone || null,
-            email: values.email || null,
-            status: values.status,
-            notes: values.notes || null,
-            updatedAt: now,
-          };
-          setClients((prev) => prev.map((item) => (item.id === editingClient.id ? updated : item)));
-          if (selectedClient?.id === editingClient.id) {
-            setSelectedClient(updated);
-          }
-        } else {
-          const nextId = clients.reduce((max, item) => Math.max(max, item.id), 0) + 1;
-          const created: Client = {
-            id: nextId,
-            name: values.name,
-            phone: values.phone || null,
-            email: values.email || null,
-            status: values.status,
-            notes: values.notes || null,
-            createdAt: now,
-            updatedAt: now,
-            subscription: null,
-          };
-          setClients((prev) => [created, ...prev]);
-        }
+        await clientsApi.create(values);
       }
+
+      await fetchClients();
 
       toast({
         title: editingClient ? 'تم تحديث العميل' : 'تمت إضافة العميل',
         description: editingClient
           ? `تم حفظ التعديلات الخاصة بالعميل "${values.name}".`
-          : `تم تسجيل العميل "${values.name}" في القائمة.`,
+          : `تم تسجيل العميل "${values.name}" في قاعدة البيانات.`,
       });
+
       setFormDialogOpen(false);
       setEditingClient(null);
+    } catch (error) {
+      if (error instanceof ApiError) {
+        setServerErrors(error.fieldErrors);
+        setApiError(error.message);
+        toast({
+          variant: 'destructive',
+          title: 'فشل حفظ البيانات',
+          description: error.message,
+        });
+      } else {
+        const fallback = 'حدث خطأ غير متوقع أثناء حفظ بيانات العميل.';
+        setApiError(fallback);
+        toast({
+          variant: 'destructive',
+          title: 'فشل حفظ البيانات',
+          description: fallback,
+        });
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -227,7 +248,7 @@ export function ClientsPage({
             tooltip="عرض التفاصيل"
             variant="ghost"
             size="sm"
-            onClick={() => handleOpenDetails(row)}
+            onClick={() => void handleOpenDetails(row)}
           >
             <Eye className="h-4 w-4" />
           </IconButton>
@@ -313,7 +334,7 @@ export function ClientsPage({
               emptyDescription={
                 hasFilters
                   ? 'جرّب تغيير عبارة البحث أو إزالة فلتر الحالة.'
-                  : 'أضف عميلاً جديداً أو اربط الواجهة بواجهة برمجة التطبيقات لعرض العملاء.'
+                  : 'اضغط على "إضافة عميل" لتسجيل أول عميل في قاعدة البيانات.'
               }
             />
           </div>
@@ -324,10 +345,15 @@ export function ClientsPage({
         open={formDialogOpen}
         onOpenChange={(open) => {
           setFormDialogOpen(open);
-          if (!open) setEditingClient(null);
+          if (!open) {
+            setEditingClient(null);
+            resetFormErrors();
+          }
         }}
         client={editingClient}
         isSubmitting={isSubmitting}
+        serverErrors={serverErrors}
+        apiError={apiError}
         onSubmit={handleFormSubmit}
       />
 

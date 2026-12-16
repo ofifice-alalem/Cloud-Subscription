@@ -14,6 +14,8 @@ export interface ClientFormDialogProps {
   onOpenChange: (open: boolean) => void;
   client?: Client | null;
   isSubmitting?: boolean;
+  serverErrors?: Record<string, string>;
+  apiError?: string | null;
   onSubmit: (values: ClientFormValues) => void | Promise<void>;
 }
 
@@ -22,6 +24,8 @@ export function ClientFormDialog({
   onOpenChange,
   client,
   isSubmitting = false,
+  serverErrors,
+  apiError,
   onSubmit,
 }: ClientFormDialogProps) {
   const isEdit = Boolean(client);
@@ -55,6 +59,8 @@ export function ClientFormDialog({
           initialValues={initialValues}
           submitLabel={isEdit ? 'حفظ التعديلات' : 'إضافة العميل'}
           isSubmitting={isSubmitting}
+          serverErrors={serverErrors}
+          apiError={apiError}
           onSubmit={onSubmit}
           onCancel={() => onOpenChange(false)}
         />
