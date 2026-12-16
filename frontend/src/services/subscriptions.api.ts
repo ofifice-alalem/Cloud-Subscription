@@ -12,7 +12,7 @@ export interface CreateSubscriptionPayload {
   deviceId: string | null;
   status: SubscriptionStatus;
   startsAt?: string;
-  expiresAt: string;
+  expiresAt: string | null;
   lanEnabled: boolean;
   maxLanDevices: number;
   wanEnabled: boolean;
@@ -34,7 +34,7 @@ function toPayload(values: SubscriptionFormValues): CreateSubscriptionPayload {
     deviceId: values.deviceId.trim() || null,
     status: values.status,
     ...(values.startsAt ? { startsAt: toIsoDate(values.startsAt) } : {}),
-    expiresAt: toIsoDate(values.expiresAt),
+    expiresAt: values.expiresAt ? toIsoDate(values.expiresAt) : null,
     lanEnabled: values.lanEnabled,
     maxLanDevices: values.maxLanDevices,
     wanEnabled: values.wanEnabled,

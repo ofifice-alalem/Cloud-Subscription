@@ -148,6 +148,37 @@ describe('Subscriptions API (/api/clients/:clientId/subscription)', () => {
     expect(count).toBe(1);
   });
 
+  it('creates a LAN-only subscription without expiresAt, and requires expiresAt when WAN is enabled', async () => {
+    const lanClientId = await createTestClient('عميل LAN فقط');
+    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+    const lanRes = await request(app)
+      .post(`/api/clients/${lanClientId}/subscription`)
+      .send({
+        domain: `lan-only-${suffix}.local`,
+        activationCode: `ACT-LAN-${suffix}`,
+        lanEnabled: true,
+        maxLanDevices: 4,
+        wanEnabled: false,
+      });
+
+    expect(lanRes.status).toBe(201);
+    expect(lanRes.body.data.expiresAt).toBeNull();
+    expect(lanRes.body.data.wanEnabled).toBe(false);
+
+    const wanClientId = await createTestClient('عميل WAN بدون تاريخ');
+    const wanInvalidRes = await request(app)
+      .post(`/api/clients/${wanClientId}/subscription`)
+      .send({
+        domain: `wan-no-exp-${suffix}.local`,
+        activationCode: `ACT-WAN-${suffix}`,
+        wanEnabled: true,
+      });
+
+    expect(wanInvalidRes.status).toBe(400);
+    expect(wanInvalidRes.body.status).toBe('error');
+  });
+
   it('updates LAN settings independently without affecting WAN, and updates WAN independently', async () => {
     const clientId = await createTestClient('عميل تحديث الخدمات');
     const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;

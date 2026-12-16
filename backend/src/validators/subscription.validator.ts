@@ -9,7 +9,7 @@ export interface CreateSubscriptionInput {
     bindingStatus?: BindingStatus;
     status?: SubscriptionStatus;
     startsAt?: Date;
-    expiresAt: Date;
+    expiresAt?: Date | null;
   };
   package: {
     name: string;
@@ -29,7 +29,7 @@ export interface UpdateSubscriptionInput {
     bindingStatus?: BindingStatus;
     status?: SubscriptionStatus;
     startsAt?: Date;
-    expiresAt?: Date;
+    expiresAt?: Date | null;
   };
   package: {
     name?: string;
@@ -116,13 +116,20 @@ function parseDateValue(
   raw: unknown,
   field: string,
   required: boolean,
-  errors: Record<string, string>
-): Date | undefined {
+  errors: Record<string, string>,
+  allowNull = false
+): Date | null | undefined {
   if (raw === undefined) {
     if (required) errors[field] = `${field} is required`;
     return undefined;
   }
+  if (raw === null) {
+    if (allowNull && !required) return null;
+    errors[field] = `${field} must be a valid ISO date string`;
+    return undefined;
+  }
   if (typeof raw !== 'string' || !raw.trim()) {
+    if (allowNull && !required && typeof raw === 'string') return null;
     errors[field] = `${field} must be a valid ISO date string`;
     return undefined;
   }
@@ -178,8 +185,9 @@ export function validateCreateSubscriptionInput(
   const domain = parseRequiredString(body.domain, 'domain', 255, errors);
   const activationCode = parseRequiredString(body.activationCode, 'activationCode', 128, errors);
   const deviceId = parseOptionalNullableString(body.deviceId, 'deviceId', 191, errors);
-  const startsAt = parseDateValue(body.startsAt, 'startsAt', false, errors);
-  const expiresAt = parseDateValue(body.expiresAt, 'expiresAt', true, errors);
+  const startsAt = parseDateValue(body.startsAt, 'startsAt', false, errors) ?? undefined;
+  const wanEnabled = parseBooleanValue(body.wanEnabled, 'wanEnabled', errors) ?? false;
+  const expiresAt = parseDateValue(body.expiresAt, 'expiresAt', wanEnabled, errors, !wanEnabled);
 
   let status: SubscriptionStatus | undefined;
   if (body.status !== undefined) {
@@ -206,12 +214,11 @@ export function validateCreateSubscriptionInput(
 
   const lanEnabled = parseBooleanValue(body.lanEnabled, 'lanEnabled', errors) ?? true;
   const maxLanDevices = parseNonNegativeInt(body.maxLanDevices, 'maxLanDevices', 0, errors) ?? 0;
-  const wanEnabled = parseBooleanValue(body.wanEnabled, 'wanEnabled', errors) ?? false;
   const checkIntervalMinutes =
     parseNonNegativeInt(body.checkIntervalMinutes, 'checkIntervalMinutes', 1, errors) ?? 60;
   const isActive = parseBooleanValue(body.isActive, 'isActive', errors) ?? true;
 
-  if (Object.keys(errors).length > 0 || !expiresAt) {
+  if (Object.keys(errors).length > 0) {
     return { valid: false, message: 'Validation failed', errors };
   }
 
@@ -225,7 +232,7 @@ export function validateCreateSubscriptionInput(
         ...(bindingStatus !== undefined ? { bindingStatus } : {}),
         ...(status !== undefined ? { status } : {}),
         ...(startsAt !== undefined ? { startsAt } : {}),
-        expiresAt,
+        ...(expiresAt !== undefined ? { expiresAt } : {}),
       },
       package: {
         name: packageName,
@@ -272,9 +279,9 @@ export function validateUpdateSubscriptionInput(
   if (deviceId !== undefined) subscriptionData.deviceId = deviceId;
 
   const startsAt = parseDateValue(body.startsAt, 'startsAt', false, errors);
-  if (startsAt !== undefined) subscriptionData.startsAt = startsAt;
+  if (startsAt !== undefined && startsAt !== null) subscriptionData.startsAt = startsAt;
 
-  const expiresAt = parseDateValue(body.expiresAt, 'expiresAt', false, errors);
+  const expiresAt = parseDateValue(body.expiresAt, 'expiresAt', false, errors, true);
   if (expiresAt !== undefined) subscriptionData.expiresAt = expiresAt;
 
   if (body.status !== undefined) {

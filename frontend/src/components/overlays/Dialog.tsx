@@ -25,42 +25,66 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 export const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, onOpenAutoFocus, ...props }, ref) => (
-  <DialogPrimitive.Portal>
-    <DialogOverlay />
-    <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
-      <DialogPrimitive.Content
-        ref={ref}
-        dir="rtl"
-        onOpenAutoFocus={(e) => {
-          if (onOpenAutoFocus) {
-            onOpenAutoFocus(e);
-            return;
-          }
-          e.preventDefault();
-          (e.currentTarget as HTMLElement)?.focus({ preventScroll: true });
-        }}
-        className={cn(
-          'glass-modal pointer-events-auto relative grid w-full max-w-md gap-5 rounded-card p-6 outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-[0.97] data-[state=open]:zoom-in-[0.97] data-[state=open]:duration-200 data-[state=closed]:duration-150',
-          className
-        )}
-        {...props}
-      >
-        {children}
-        <DialogPrimitive.Close
-          aria-label="إغلاق النافذة"
-          className="absolute end-5 top-5 flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+>(({ className, children, onOpenAutoFocus, ...props }, ref) => {
+  const childArray = React.Children.toArray(children);
+  const headerChildren = childArray.filter(
+    (child) => React.isValidElement(child) && child.type === DialogHeader
+  );
+  const bodyChildren = childArray.filter(
+    (child) => !(React.isValidElement(child) && child.type === DialogHeader)
+  );
+  const hasHeader = headerChildren.length > 0;
+
+  const closeButton = (
+    <DialogPrimitive.Close
+      aria-label="إغلاق النافذة"
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border/70 bg-background/80 text-muted-foreground shadow-xs transition-all hover:border-destructive-border hover:bg-destructive-subtle hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <X className="h-4 w-4" />
+    </DialogPrimitive.Close>
+  );
+
+  return (
+    <DialogPrimitive.Portal>
+      <DialogOverlay />
+      <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
+        <DialogPrimitive.Content
+          ref={ref}
+          dir="rtl"
+          onOpenAutoFocus={(e) => {
+            if (onOpenAutoFocus) {
+              onOpenAutoFocus(e);
+              return;
+            }
+            e.preventDefault();
+            (e.currentTarget as HTMLElement)?.focus({ preventScroll: true });
+          }}
+          className={cn(
+            'glass-modal pointer-events-auto relative flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-card py-4 outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-[0.97] data-[state=open]:zoom-in-[0.97] data-[state=open]:duration-200 data-[state=closed]:duration-150',
+            className
+          )}
+          {...props}
         >
-          <X className="h-4 w-4" />
-        </DialogPrimitive.Close>
-      </DialogPrimitive.Content>
-    </div>
-  </DialogPrimitive.Portal>
-));
+          <div className="flex-1 space-y-5 overflow-y-auto px-6 py-2">
+            {hasHeader ? (
+              <div className="flex items-start justify-between gap-4 border-b border-border/60 pb-4">
+                <div className="min-w-0 flex-1">{headerChildren}</div>
+                {closeButton}
+              </div>
+            ) : (
+              <div className="flex justify-end">{closeButton}</div>
+            )}
+            {bodyChildren}
+          </div>
+        </DialogPrimitive.Content>
+      </div>
+    </DialogPrimitive.Portal>
+  );
+});
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
 export function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('flex flex-col space-y-1.5 pe-8 text-start', className)} {...props} />;
+  return <div className={cn('flex flex-col space-y-1.5 text-start', className)} {...props} />;
 }
 
 export function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {

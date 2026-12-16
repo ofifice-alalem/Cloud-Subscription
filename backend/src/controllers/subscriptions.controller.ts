@@ -199,9 +199,24 @@ export async function updateClientSubscription(req: Request, res: Response): Pro
         throw new HttpError(404, 'Client not found');
       }
 
-      const existing = await tx.subscription.findUnique({ where: { clientId } });
+      const existing = await tx.subscription.findUnique({
+        where: { clientId },
+        include: { package: true },
+      });
       if (!existing) {
         throw new HttpError(404, 'Subscription not found');
+      }
+
+      const nextWanEnabled = validation.data.package.wanEnabled ?? existing.package.wanEnabled;
+      const nextExpiresAt =
+        validation.data.subscription.expiresAt !== undefined
+          ? validation.data.subscription.expiresAt
+          : existing.expiresAt;
+
+      if (nextWanEnabled && !nextExpiresAt) {
+        throw new HttpError(400, 'Validation failed', {
+          expiresAt: 'expiresAt is required when WAN is enabled',
+        });
       }
 
       if (Object.keys(validation.data.package).length > 0) {

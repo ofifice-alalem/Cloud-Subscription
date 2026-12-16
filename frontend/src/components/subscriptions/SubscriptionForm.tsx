@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { Check, Search } from 'lucide-react';
 import {
   FormField,
   Input,
@@ -12,6 +13,7 @@ import {
 } from '@/components/forms';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import type {
   SubscriptionClientOption,
   SubscriptionFormValues,
@@ -69,6 +71,7 @@ export function SubscriptionForm({
     ...initialValues,
   });
   const [errors, setErrors] = React.useState<FormErrors>({});
+  const [clientSearch, setClientSearch] = React.useState('');
 
   React.useEffect(() => {
     setValues({
@@ -76,12 +79,24 @@ export function SubscriptionForm({
       ...initialValues,
     });
     setErrors({});
+    setClientSearch('');
   }, [initialValues]);
 
   const selectableClients = React.useMemo(() => {
     if (mode === 'edit') return clients;
     return clients.filter((client) => !client.hasSubscription);
   }, [clients, mode]);
+
+  const filteredClients = React.useMemo(() => {
+    const query = clientSearch.trim().toLowerCase();
+    if (!query) return selectableClients;
+    return selectableClients.filter((client) => client.name.toLowerCase().includes(query));
+  }, [selectableClients, clientSearch]);
+
+  const selectedClientName = React.useMemo(() => {
+    if (!values.clientId) return '';
+    return clients.find((c) => String(c.id) === values.clientId)?.name ?? '';
+  }, [clients, values.clientId]);
 
   const validate = (): boolean => {
     const nextErrors: FormErrors = {};
@@ -95,8 +110,8 @@ export function SubscriptionForm({
     if (!values.activationCode.trim()) {
       nextErrors.activationCode = 'كود التفعيل مطلوب.';
     }
-    if (!values.expiresAt) {
-      nextErrors.expiresAt = 'تاريخ الانتهاء مطلوب.';
+    if (values.wanEnabled && !values.expiresAt) {
+      nextErrors.expiresAt = 'تاريخ الانتهاء مطلوب عند تفعيل خدمة WAN.';
     }
     if (!Number.isInteger(values.maxLanDevices) || values.maxLanDevices < 0) {
       nextErrors.maxLanDevices = 'يجب أن يكون الحد الأقصى لأجهزة LAN رقماً صحيحاً (0 أو أكثر).';
@@ -118,6 +133,7 @@ export function SubscriptionForm({
       domain: values.domain.trim(),
       activationCode: values.activationCode.trim(),
       deviceId: values.deviceId.trim(),
+      expiresAt: values.wanEnabled ? values.expiresAt : '',
     });
   };
 
@@ -134,7 +150,7 @@ export function SubscriptionForm({
         <h3 className="text-sm font-semibold text-foreground">المعلومات العامة</h3>
 
         <FormField
-          id="subscription-client"
+          id="subscription-client-search"
           label="العميل"
           required={mode === 'create'}
           error={errors.clientId ?? serverErrors?.clientId}
@@ -144,25 +160,73 @@ export function SubscriptionForm({
               : 'يمتلك كل عميل اشتراكاً واحداً فقط.'
           }
         >
-          <Select
-            value={values.clientId}
-            onValueChange={(value) => {
-              setValues((prev) => ({ ...prev, clientId: value }));
-              if (errors.clientId) setErrors((prev) => ({ ...prev, clientId: undefined }));
-            }}
-            disabled={isSubmitting || mode === 'edit' || selectableClients.length === 0}
-          >
-            <SelectTrigger id="subscription-client">
-              <SelectValue placeholder="اختر العميل" />
-            </SelectTrigger>
-            <SelectContent>
-              {selectableClients.map((client) => (
-                <SelectItem key={client.id} value={String(client.id)}>
-                  {client.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {mode === 'edit' ? (
+            <Input
+              id="subscription-client-search"
+              value={selectedClientName || `عميل #${values.clientId}`}
+              disabled
+            />
+          ) : (
+            <div className="space-y-2">
+              <div className="relative">
+                <Search
+                  aria-hidden="true"
+                  className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                />
+                <Input
+                  id="subscription-client-search"
+                  type="search"
+                  value={clientSearch}
+                  onChange={(e) => setClientSearch(e.target.value)}
+                  placeholder="ابحث عن العميل بالاسم..."
+                  className="ps-9"
+                  disabled={isSubmitting || selectableClients.length === 0}
+                />
+              </div>
+
+              {selectableClients.length > 0 && (
+                <div
+                  role="listbox"
+                  aria-label="قائمة العملاء المتاحين"
+                  className="max-h-36 overflow-y-auto rounded-control border bg-background p-1"
+                >
+                  {filteredClients.length === 0 ? (
+                    <p className="px-3 py-2 text-center text-xs text-muted-foreground">
+                      لا توجد نتائج مطابقة للبحث.
+                    </p>
+                  ) : (
+                    filteredClients.map((client) => {
+                      const isSelected = String(client.id) === values.clientId;
+                      return (
+                        <button
+                          key={client.id}
+                          type="button"
+                          role="option"
+                          aria-selected={isSelected}
+                          disabled={isSubmitting}
+                          onClick={() => {
+                            setValues((prev) => ({ ...prev, clientId: String(client.id) }));
+                            if (errors.clientId) {
+                              setErrors((prev) => ({ ...prev, clientId: undefined }));
+                            }
+                          }}
+                          className={cn(
+                            'flex w-full items-center justify-between rounded-sm px-3 py-2 text-start text-sm transition-colors',
+                            isSelected
+                              ? 'bg-primary-subtle font-medium text-primary-subtle-foreground'
+                              : 'text-foreground hover:bg-muted/60'
+                          )}
+                        >
+                          <span>{client.name}</span>
+                          {isSelected && <Check className="h-4 w-4 shrink-0" />}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </FormField>
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -209,7 +273,7 @@ export function SubscriptionForm({
           </FormField>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-3">
           <FormField
             id="subscription-device-id"
             label="معرّف الجهاز"
@@ -221,7 +285,7 @@ export function SubscriptionForm({
               className="text-end"
               value={values.deviceId}
               onChange={(e) => setValues((prev) => ({ ...prev, deviceId: e.target.value }))}
-              placeholder="اختياري — يُربط بالجهاز لاحقاً"
+              placeholder="اختياري"
               disabled={isSubmitting}
             />
           </FormField>
@@ -249,9 +313,7 @@ export function SubscriptionForm({
               </SelectContent>
             </Select>
           </FormField>
-        </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
           <FormField id="subscription-starts-at" label="تاريخ البداية" error={serverErrors?.startsAt}>
             <Input
               id="subscription-starts-at"
@@ -260,26 +322,6 @@ export function SubscriptionForm({
               className="text-end"
               value={values.startsAt}
               onChange={(e) => setValues((prev) => ({ ...prev, startsAt: e.target.value }))}
-              disabled={isSubmitting}
-            />
-          </FormField>
-
-          <FormField
-            id="subscription-expires-at"
-            label="تاريخ الانتهاء"
-            required
-            error={errors.expiresAt ?? serverErrors?.expiresAt}
-          >
-            <Input
-              id="subscription-expires-at"
-              type="date"
-              dir="ltr"
-              className="text-end"
-              value={values.expiresAt}
-              onChange={(e) => {
-                setValues((prev) => ({ ...prev, expiresAt: e.target.value }));
-                if (errors.expiresAt) setErrors((prev) => ({ ...prev, expiresAt: undefined }));
-              }}
               disabled={isSubmitting}
             />
           </FormField>
@@ -346,36 +388,66 @@ export function SubscriptionForm({
           <Switch
             id="subscription-wan-enabled"
             checked={values.wanEnabled}
-            onCheckedChange={(checked) => setValues((prev) => ({ ...prev, wanEnabled: checked }))}
-            disabled={isSubmitting}
-          />
-        </div>
-
-        <FormField
-          id="subscription-check-interval"
-          label="مدة الفحص الدوري (بالدقائق)"
-          error={errors.checkIntervalMinutes ?? serverErrors?.checkIntervalMinutes}
-        >
-          <Input
-            id="subscription-check-interval"
-            type="number"
-            min={1}
-            dir="ltr"
-            className="text-end"
-            value={values.checkIntervalMinutes}
-            onChange={(e) => {
-              const parsed = Number(e.target.value);
-              setValues((prev) => ({
-                ...prev,
-                checkIntervalMinutes: Number.isNaN(parsed) ? 1 : Math.trunc(parsed),
-              }));
-              if (errors.checkIntervalMinutes) {
-                setErrors((prev) => ({ ...prev, checkIntervalMinutes: undefined }));
+            onCheckedChange={(checked) => {
+              setValues((prev) => ({ ...prev, wanEnabled: checked }));
+              if (!checked && errors.expiresAt) {
+                setErrors((prev) => ({ ...prev, expiresAt: undefined }));
               }
             }}
             disabled={isSubmitting}
           />
-        </FormField>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField
+            id="subscription-expires-at"
+            label="تاريخ الانتهاء (لخدمة WAN)"
+            required={values.wanEnabled}
+            error={errors.expiresAt ?? serverErrors?.expiresAt}
+            description={
+              !values.wanEnabled ? 'يُطلب تاريخ الانتهاء فقط عند تفعيل خدمة WAN.' : undefined
+            }
+          >
+            <Input
+              id="subscription-expires-at"
+              type="date"
+              dir="ltr"
+              className="text-end"
+              value={values.expiresAt}
+              onChange={(e) => {
+                setValues((prev) => ({ ...prev, expiresAt: e.target.value }));
+                if (errors.expiresAt) setErrors((prev) => ({ ...prev, expiresAt: undefined }));
+              }}
+              disabled={isSubmitting || !values.wanEnabled}
+            />
+          </FormField>
+
+          <FormField
+            id="subscription-check-interval"
+            label="مدة الفحص الدوري (بالدقائق)"
+            error={errors.checkIntervalMinutes ?? serverErrors?.checkIntervalMinutes}
+          >
+            <Input
+              id="subscription-check-interval"
+              type="number"
+              min={1}
+              dir="ltr"
+              className="text-end"
+              value={values.checkIntervalMinutes}
+              onChange={(e) => {
+                const parsed = Number(e.target.value);
+                setValues((prev) => ({
+                  ...prev,
+                  checkIntervalMinutes: Number.isNaN(parsed) ? 1 : Math.trunc(parsed),
+                }));
+                if (errors.checkIntervalMinutes) {
+                  setErrors((prev) => ({ ...prev, checkIntervalMinutes: undefined }));
+                }
+              }}
+              disabled={isSubmitting}
+            />
+          </FormField>
+        </div>
       </section>
 
       <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">

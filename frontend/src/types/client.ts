@@ -9,7 +9,7 @@ export type SubscriptionStatus = 'active' | 'expired' | 'suspended';
 export interface ClientSubscriptionSummary {
   id: number;
   status: SubscriptionStatus;
-  expiresAt: string;
+  expiresAt: string | null;
   lanEnabled: boolean;
   maxLanDevices: number;
   wanEnabled: boolean;

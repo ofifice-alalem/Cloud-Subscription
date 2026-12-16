@@ -18,7 +18,7 @@ export interface Subscription {
   bindingStatus: BindingStatus;
   status: SubscriptionStatus;
   startsAt: string;
-  expiresAt: string;
+  expiresAt: string | null;
   lastVerifiedAt: string | null;
   lanEnabled: boolean;
   maxLanDevices: number;

@@ -28,7 +28,7 @@
 | `bindingStatus` | `'unbound' \| 'bound' \| 'mismatch'` | No (default: `'unbound'`) | Yes | Installation binding status |
 | `status` | `'active' \| 'expired' \| 'suspended'` | No (default: `'active'`) | Yes | Subscription lifecycle status |
 | `startsAt` | `string` (ISO 8601) | No (default: now) | Yes | Subscription start timestamp |
-| `expiresAt` | `string` (ISO 8601) | Yes | Yes | Subscription expiration timestamp |
+| `expiresAt` | `string \| null` (ISO 8601) | Required when `wanEnabled` is `true` | Yes | WAN subscription expiration timestamp (`null` allowed for LAN-only) |
 | `lastVerifiedAt` | `string \| null` | — | No | Last successful WAN verification timestamp (DB-managed) |
 | `lanEnabled` | `boolean` | No (default: `true`) | Yes | Independent LAN service toggle |
 | `maxLanDevices` | `number` (integer `>= 0`) | No (default: `0`) | Yes | Maximum additional LAN devices (excluding `localhost`) |
