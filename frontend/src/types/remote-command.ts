@@ -30,6 +30,16 @@ export interface RemoteCommandRecord {
   deliveredAt: string | null;
   executedAt: string | null;
   createdAt: string;
+  client?: {
+    id: number;
+    name: string;
+    status: string;
+  };
+  subscription?: {
+    id: number;
+    domain: string;
+    status: string;
+  };
   logs?: RemoteCommandLogItem[];
 }
 
@@ -41,17 +51,9 @@ export interface RemoteCommandSummaryStats {
 }
 
 export interface RemoteCommandsListResult {
-  available: boolean;
   commands: RemoteCommandRecord[];
-  stats: RemoteCommandSummaryStats | null;
+  stats: RemoteCommandSummaryStats;
   total: number;
   page: number;
   pageSize: number;
-  unavailableReason?: string;
-}
-
-export interface RemoteCommandDetailsResult {
-  available: boolean;
-  command: RemoteCommandRecord | null;
-  unavailableReason?: string;
 }

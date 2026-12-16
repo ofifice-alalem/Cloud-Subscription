@@ -3,14 +3,10 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
-  CreditCard,
   Eye,
-  Layers,
-  Palette,
   RefreshCw,
   Search,
   Terminal,
-  Users,
   XCircle,
 } from 'lucide-react';
 import { ContentCard, StatCard } from '@/components/cards';
@@ -31,11 +27,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/forms';
-import { AppLayout, PageHeader, type NavItem } from '@/components/layout';
+import { AppLayout, PageHeader } from '@/components/layout';
 import { RemoteCommandDetailsDrawer } from '@/components/remote-commands';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
+import { useToast } from '@/hooks/use-toast';
 import { ApiError } from '@/lib/api';
 import { remoteCommandsApi } from '@/services/remote-commands.api';
 import type {
@@ -74,10 +71,10 @@ function formatDate(value: string): string {
 }
 
 export function RemoteCommandsPage() {
+  const { toast } = useToast();
+
   const [commands, setCommands] = React.useState<RemoteCommandRecord[]>([]);
   const [stats, setStats] = React.useState<RemoteCommandSummaryStats | null>(null);
-  const [apiAvailable, setApiAvailable] = React.useState(true);
-  const [unavailableReason, setUnavailableReason] = React.useState<string | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
 
@@ -100,8 +97,6 @@ export function RemoteCommandsPage() {
         pageSize: PAGE_SIZE,
       });
 
-      setApiAvailable(result.available);
-      setUnavailableReason(result.unavailableReason ?? null);
       setCommands(result.commands);
       setStats(result.stats);
       setTotal(result.total);
@@ -120,14 +115,27 @@ export function RemoteCommandsPage() {
     void loadCommands();
   }, [loadCommands]);
 
-  const handleOpenDetails = React.useCallback(async (record: RemoteCommandRecord) => {
-    setSelectedCommand(record);
-    setDetailsOpen(true);
-    const details = await remoteCommandsApi.getById(record.id);
-    if (details.available && details.command) {
-      setSelectedCommand(details.command);
-    }
-  }, []);
+  const handleOpenDetails = React.useCallback(
+    async (record: RemoteCommandRecord) => {
+      setSelectedCommand(record);
+      setDetailsOpen(true);
+      try {
+        const details = await remoteCommandsApi.getById(record.id);
+        setSelectedCommand(details);
+      } catch (error) {
+        const message =
+          error instanceof ApiError
+            ? error.message
+            : 'تعذر تحميل تفاصيل الأمر من الخادم.';
+        toast({
+          variant: 'destructive',
+          title: 'تعذر تحميل التفاصيل',
+          description: message,
+        });
+      }
+    },
+    [toast]
+  );
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -212,42 +220,29 @@ export function RemoteCommandsPage() {
         >
           <StatCard
             label="إجمالي الأوامر"
-            value={apiAvailable && stats ? stats.total : '—'}
-            description={apiAvailable ? 'جميع الأوامر المسجلة' : 'غير متاح حالياً'}
+            value={stats ? stats.total : '—'}
+            description="جميع الأوامر المسجلة"
             icon={<Terminal className="h-4 w-4" />}
           />
           <StatCard
             label="أوامر قيد الانتظار"
-            value={apiAvailable && stats ? stats.pending : '—'}
-            description={apiAvailable ? 'بانتظار الاستلام أو التنفيذ' : 'غير متاح حالياً'}
+            value={stats ? stats.pending : '—'}
+            description="بانتظار الاستلام أو التنفيذ"
             icon={<Clock className="h-4 w-4" />}
           />
           <StatCard
             label="أوامر منفذة"
-            value={apiAvailable && stats ? stats.executed : '—'}
-            description={apiAvailable ? 'تم تنفيذها بنجاح محلياً' : 'غير متاح حالياً'}
+            value={stats ? stats.executed : '—'}
+            description="تم تنفيذها بنجاح محلياً"
             icon={<CheckCircle2 className="h-4 w-4" />}
           />
           <StatCard
             label="أوامر فاشلة"
-            value={apiAvailable && stats ? stats.failed : '—'}
-            description={apiAvailable ? 'تعذر تنفيذها على الجهاز المحلي' : 'غير متاح حالياً'}
+            value={stats ? stats.failed : '—'}
+            description="تعذر تنفيذها على الجهاز المحلي"
             icon={<XCircle className="h-4 w-4" />}
           />
         </section>
-
-        {!apiAvailable && unavailableReason ? (
-          <div
-            role="status"
-            className="flex items-start gap-3 rounded-lg border border-warning/40 bg-warning-subtle p-4 text-sm text-warning-subtle-foreground"
-          >
-            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
-            <div className="space-y-1">
-              <p className="font-semibold">خدمة الإدارة غير متصلة بعد</p>
-              <p>{unavailableReason}</p>
-            </div>
-          </div>
-        ) : null}
 
         <ContentCard
           title="سجل الأوامر عن بُعد"
@@ -303,12 +298,6 @@ export function RemoteCommandsPage() {
                     إعادة المحاولة
                   </Button>
                 }
-              />
-            ) : !apiAvailable ? (
-              <EmptyState
-                icon={<Terminal className="h-6 w-6" />}
-                title="واجهة عرض الأوامر غير متوفرة في الخادم بعد"
-                description="لم يتم تنفيذ نقاط نهاية الإدارة لقراءة قائمة الأوامر وتفاصيلها في الخادم الخلفي حتى الآن. ستظهر الأوامر الحقيقية هنا تلقائياً فور توفرها."
               />
             ) : commands.length === 0 ? (
               <EmptyState

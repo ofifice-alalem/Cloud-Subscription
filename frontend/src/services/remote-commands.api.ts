@@ -1,5 +1,6 @@
+import { apiRequest } from '@/lib/api';
 import type {
-  RemoteCommandDetailsResult,
+  RemoteCommandRecord,
   RemoteCommandsListResult,
   RemoteCommandStatus,
 } from '@/types/remote-command';
@@ -11,34 +12,29 @@ export interface ListRemoteCommandsParams {
   pageSize?: number;
 }
 
-/**
- * Backend administrative endpoints for listing and inspecting remote commands
- * are not implemented yet (only /api/local/* protocol endpoints exist).
- * Keep this flag false until the administrative backend API is added.
- */
-export const REMOTE_COMMANDS_ADMIN_API_AVAILABLE = false;
-
-const UNAVAILABLE_MESSAGE =
-  'واجهة برمجة التطبيقات الإدارية لعرض سجل الأوامر عن بُعد وتفاصيلها غير متوفرة حالياً في الخادم الخلفي.';
-
 export const remoteCommandsApi = {
-  async list(params: ListRemoteCommandsParams = {}): Promise<RemoteCommandsListResult> {
-    return {
-      available: REMOTE_COMMANDS_ADMIN_API_AVAILABLE,
-      commands: [],
-      stats: null,
-      total: 0,
-      page: params.page ?? 1,
-      pageSize: params.pageSize ?? 10,
-      unavailableReason: UNAVAILABLE_MESSAGE,
-    };
+  list(params: ListRemoteCommandsParams = {}): Promise<RemoteCommandsListResult> {
+    const query = new URLSearchParams();
+    if (params.search && params.search.trim()) {
+      query.set('search', params.search.trim());
+    }
+    if (params.status && params.status !== 'all') {
+      query.set('status', params.status);
+    }
+    if (params.page !== undefined) {
+      query.set('page', String(params.page));
+    }
+    if (params.pageSize !== undefined) {
+      query.set('pageSize', String(params.pageSize));
+    }
+
+    const qs = query.toString();
+    return apiRequest<RemoteCommandsListResult>(
+      qs ? `/api/remote-commands?${qs}` : '/api/remote-commands'
+    );
   },
 
-  async getById(_commandId: number): Promise<RemoteCommandDetailsResult> {
-    return {
-      available: REMOTE_COMMANDS_ADMIN_API_AVAILABLE,
-      command: null,
-      unavailableReason: UNAVAILABLE_MESSAGE,
-    };
+  getById(commandId: number): Promise<RemoteCommandRecord> {
+    return apiRequest<RemoteCommandRecord>(`/api/remote-commands/${commandId}`);
   },
 };
