@@ -337,12 +337,12 @@ Because `subscriptions` currently stores a single `domain` and `activation_code`
 - **Algorithm:** `Ed25519` (64-byte signature, Base64-encoded).
 - **Covered Fields:** Both `algorithm` (`"Ed25519"`) and `keyId` (e.g. `"k1"`) **ARE included inside the signed canonical object** to prevent algorithm-confusion and key-substitution attacks.
 
-### 5.2 Exact Canonical Serialization Format
-1. **Encoding:** UTF-8 bytes of compact JSON (no whitespace/newlines).
-2. **Key Ordering:** All object keys at **every** nesting level MUST be sorted lexicographically (`a`–`z`, ASCII code-point order). Array element order is preserved.
-3. **Null & Undefined:** Explicit `null` fields MUST be serialized as `null` (e.g. `"expiresAt":null`); `undefined` fields MUST be omitted.
-4. **Dates:** UTC ISO-8601 millisecond format (`YYYY-MM-DDTHH:mm:ss.sssZ`).
-5. **Numbers:** Standard finite JSON numbers (no quotes, no trailing decimal zeros for integers).
+### 5.2 Exact Canonical Serialization Format (RFC 8785 — JCS)
+Both Cloud and Local System MUST use **RFC 8785 (JSON Canonicalization Scheme — JCS)** to produce byte-for-byte identical UTF-8 output across runtimes:
+1. **Encoding:** Compact UTF-8 JSON (no whitespace/newlines) per RFC 8785.
+2. **Key Ordering:** Lexicographical sorting of object keys at every nesting level (UTF-16 code unit order per RFC 8785); array element order is preserved.
+3. **Null & Undefined:** Explicit `null` fields MUST be serialized as `null` (e.g. `"expiresAt":null`); `undefined` fields MUST be omitted before canonicalization.
+4. **Dates & Numbers:** UTC ISO-8601 millisecond format (`YYYY-MM-DDTHH:mm:ss.sssZ`) for dates; RFC 8785 / ES6 number serialization for finite numbers.
 
 ### 5.3 Signed Responses & Acknowledgments
 - **Signed by Cloud:**
@@ -352,19 +352,26 @@ Because `subscriptions` currently stores a single `domain` and `activation_code`
 - **Unsigned:** `POST /delivered` and `POST /executed` responses and `4xx`/`5xx` error responses are **not signed** (secured by HTTPS + headers). Local System MUST reject any `sync`, `wan-check`, or command whose signature verification fails.
 
 ### 5.4 Key Rotation & Anti-Replay
-- **Public/Private Key Rotation:** Local System maintains a `keyId -> publicKey` map (e.g. `k1`, `k2`). During rotation, Cloud switches `keyId` to `k2` while `k1` remains valid on existing installations until updated.
-- **Clock-Rollback & Replay Protection:** Local System persists `lastTrustedServerTime`; reject responses with `serverTime < lastTrustedServerTime - 60s` and detect OS clock rollback if `localNow < lastTrustedServerTime`.
+- **Two-Phase Public/Private Key Rotation:** Local System maintains a `keyId -> publicKey` map (e.g. `k1`, `k2`). The Cloud MUST NOT switch active signing to `k2` until existing Local Systems already trust `k2` — either via (a) pre-distributing `k2` in a Local System update before Cloud cutover, or (b) delivering `k2` in a signed rotation payload signed by the currently trusted `k1`. During the transition window, both `k1` and `k2` remain valid in the Local System.
+- **Clock-Rollback & Replay Protection:**
+  - Local System persists `lastTrustedServerTime = max(lastTrustedServerTime, serverTime)` and rejects any response with `serverTime < lastTrustedServerTime - 60s` (`60s` tolerates minor network/load-balancer jitter).
+  - Local System detects OS clock rollback if `localNow < lastTrustedServerTime`.
+  - Replay within the `60s` window cannot cause duplicate effects because: (1) commands are deduplicated by `commandId` in `executed_commands`, (2) `sync` and `wan-check` responses are bound to direct HTTPS request/response pairs and never override a newer `lastAppliedConfigCommandId` or active `kill_switch`.
 
 ---
 
 ## 6. Reliable Command Execution & Local Persistence
 
 ### 6.1 Exact Execution Sequence (Local System)
-1. **Verify:** Validate `signature` and `serverTime` before any local state mutation.
-2. **Deduplicate:** Check durable local store (`executed_commands` table/file keyed by `commandId`). If already `executed` or `failed`, **skip execution** and immediately re-send `POST /delivered` (if needed) + `POST /executed` with the saved result.
-3. **Persist Durably Before Execution:** Insert `{ commandId, type, payload, localStatus: 'queued', syncedToCloud: false }` into durable local storage.
+1. **Verify:** Validate `signature` (RFC 8785 JCS + `Ed25519`) and `serverTime` before any local state mutation.
+2. **Deduplicate & Resume (`commandId` Primary Key):** Check durable local store (`executed_commands` keyed by unique `commandId`):
+   - If `localStatus` is `executed` or `failed`: **never re-execute**; immediately re-send `POST /delivered` (if needed) + `POST /executed` with the stored result.
+   - If `localStatus` is `queued` or `processing`: **do not insert a second record**; resume processing from the existing record.
+3. **Persist Durably Before Execution:** Insert `{ commandId, type, payload, localStatus: 'queued', syncedToCloud: false }` into durable local storage (idempotent `INSERT OR IGNORE` / upsert by `commandId`).
 4. **Acknowledge Delivery:** Call `POST /api/local/commands/:commandId/delivered`. (If this HTTP call fails transiently, proceed/retry safely because step 3 persisted the command.)
-5. **Execute Atomically:** Inside a local DB transaction, apply `sync_package` or `kill_switch` AND update `localStatus = 'executed'` (or `'failed'`), `result`, and `lastAppliedConfigCommandId` (for `sync_package`).
+5. **Execute Atomically (Separate Success vs Failure Transactions):**
+   - **On Success:** Inside a single local DB transaction, apply `sync_package` or `kill_switch` AND update `localStatus = 'executed'`, `result`, and `lastAppliedConfigCommandId` (for `sync_package`).
+   - **On Failure:** Roll back the state-change transaction completely so no partial config is left behind, then in a **separate committed local transaction** update `localStatus = 'failed'` and `result` (`syncedToCloud: false`).
 6. **Acknowledge Execution:** Call `POST /api/local/commands/:commandId/executed`; on `200 OK`, mark `syncedToCloud = true`.
 
 ### 6.2 Crash & Stuck-`delivered` Recovery
