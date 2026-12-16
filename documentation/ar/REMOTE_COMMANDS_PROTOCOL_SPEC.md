@@ -354,9 +354,10 @@ Content-Type: application/json
 ### 5.4 تدوير المفاتيح وحماية الساعة ومنع إعادة التشغيل
 - **تدوير المفاتيح على مرحلتين:** تحتفظ المنظومة المحلية بخريطة `keyId -> publicKey` (مثل `k1`، `k2`). يُمنع أن تحوّل السحابة التوقيع الفعلي إلى `k2` قبل أن تثق المنظومة المحلية بـ `k2` مسبقاً — إما عبر (أ) توزيع `k2` في تحديث مسبق للمنظومة المحلية قبل التحويل في السحابة، أو (ب) تسليم `k2` موقّعاً بالمفتاح الحالي الموثوق `k1`. خلال فترة الانتقال يظل كل من `k1` و`k2` صالحين محلياً.
 - **حماية الساعة وإعادة التشغيل:**
-  - تحفظ المنظومة المحلية `lastTrustedServerTime = max(lastTrustedServerTime, serverTime)` وترفض أي استجابة بها `serverTime < lastTrustedServerTime - 60s` (هامش `60s` لاستيعاب تفاوت الشبكة البسيط).
-  - تكتشف إرجاع ساعة النظام إذا كان `localNow < lastTrustedServerTime`.
-  - لا يمكن لإعادة إرسال استجابة ضمن هامش `60s` إحداث أثر مكرر؛ لأن (1) الأوامر محمية بمنع التكرار عبر `commandId` في `executed_commands`، و(2) استجابات `sync` و`wan-check` مرتبطة باتصال HTTPS المباشر ولا تتجاوز `lastAppliedConfigCommandId` الأحدث أو `kill_switch` الفعّال.
+  - تحفظ المنظومة المحلية `lastTrustedServerTime = max(lastTrustedServerTime, serverTime)`، كما تحفظ `lastAppliedConfigTimestamp` (وهو `serverTime` الموقّع من السحابة لآخر إعدادات طُبّقت سواء من `/subscription/sync` أو من أمر `sync_package` / `kill_switch`).
+  - تُرفض أي استجابة فيها `serverTime < lastTrustedServerTime - 60s` (هامش `60s` لاستيعاب تفاوت الشبكة البسيط)، وتُكتشف محاولة إرجاع ساعة النظام إذا كان `localNow < lastTrustedServerTime`.
+  - **قاعدة حداثة استجابة المزامنة (`/subscription/sync`):** لا تُطبَّق استجابة `/subscription/sync` إلا إذا كان `response.serverTime >= lastAppliedConfigTimestamp`؛ وأي استجابة مزامنة قديمة أو مُعاد إرسالها (`response.serverTime < lastAppliedConfigTimestamp`) يجب تجاهلها حتى لا تطغى أبداً على إعدادات محلية أحدث (مع الحفاظ على استمرار العمل المحلي دون اتصال). وعند قبولها يُحدَّث `lastAppliedConfigTimestamp = response.serverTime`.
+  - لا يمكن لإعادة إرسال استجابة ضمن هامش `60s` إحداث أثر مكرر؛ لأن (1) الأوامر محمية بمنع التكرار عبر `commandId` في `executed_commands` و`lastAppliedConfigCommandId`، و(2) استجابات `sync` و`wan-check` مرتبطة باتصال HTTPS المباشر ومقيدة بـ `lastAppliedConfigTimestamp`.
 
 ---
 

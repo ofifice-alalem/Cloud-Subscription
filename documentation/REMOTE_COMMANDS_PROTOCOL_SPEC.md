@@ -354,9 +354,10 @@ Both Cloud and Local System MUST use **RFC 8785 (JSON Canonicalization Scheme â€
 ### 5.4 Key Rotation & Anti-Replay
 - **Two-Phase Public/Private Key Rotation:** Local System maintains a `keyId -> publicKey` map (e.g. `k1`, `k2`). The Cloud MUST NOT switch active signing to `k2` until existing Local Systems already trust `k2` â€” either via (a) pre-distributing `k2` in a Local System update before Cloud cutover, or (b) delivering `k2` in a signed rotation payload signed by the currently trusted `k1`. During the transition window, both `k1` and `k2` remain valid in the Local System.
 - **Clock-Rollback & Replay Protection:**
-  - Local System persists `lastTrustedServerTime = max(lastTrustedServerTime, serverTime)` and rejects any response with `serverTime < lastTrustedServerTime - 60s` (`60s` tolerates minor network/load-balancer jitter).
-  - Local System detects OS clock rollback if `localNow < lastTrustedServerTime`.
-  - Replay within the `60s` window cannot cause duplicate effects because: (1) commands are deduplicated by `commandId` in `executed_commands`, (2) `sync` and `wan-check` responses are bound to direct HTTPS request/response pairs and never override a newer `lastAppliedConfigCommandId` or active `kill_switch`.
+  - Local System persists `lastTrustedServerTime = max(lastTrustedServerTime, serverTime)` and `lastAppliedConfigTimestamp` (the Cloud-signed `serverTime` of the most recently applied configuration from either `/subscription/sync` or a `sync_package` / `kill_switch` command).
+  - Reject any response with `serverTime < lastTrustedServerTime - 60s` (`60s` tolerates minor network/load-balancer jitter), and detect OS clock rollback if `localNow < lastTrustedServerTime`.
+  - **Sync Response Freshness Rule:** A `/subscription/sync` response MUST ONLY be applied if `response.serverTime >= lastAppliedConfigTimestamp`; any stale/replayed sync response with `response.serverTime < lastAppliedConfigTimestamp` MUST be ignored so it can never overwrite newer local configuration (preserving offline-first operation). On acceptance, update `lastAppliedConfigTimestamp = response.serverTime`.
+  - Replay within the `60s` window cannot cause duplicate effects because: (1) commands are deduplicated by `commandId` in `executed_commands` and `lastAppliedConfigCommandId`, and (2) `sync` / `wan-check` responses are bound to direct HTTPS request/response pairs and gated by `lastAppliedConfigTimestamp`.
 
 ---
 
