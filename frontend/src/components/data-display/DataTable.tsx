@@ -18,6 +18,7 @@ export interface DataTableProps<T> {
   isLoading?: boolean;
   emptyTitle?: string;
   emptyDescription?: string;
+  rowClassName?: (row: T) => string | undefined;
   className?: string;
 }
 
@@ -34,6 +35,7 @@ export function DataTable<T>({
   isLoading = false,
   emptyTitle = 'لا توجد بيانات',
   emptyDescription = 'لم يتم العثور على سجلات مطابقة في الوقت الحالي.',
+  rowClassName,
   className,
 }: DataTableProps<T>) {
   if (isLoading) {
@@ -67,7 +69,10 @@ export function DataTable<T>({
           </thead>
           <tbody className="divide-y divide-border/70">
             {data.map((row, idx) => (
-              <tr key={rowKey(row, idx)} className="transition-colors hover:bg-muted/35">
+              <tr
+                key={rowKey(row, idx)}
+                className={cn('transition-colors hover:bg-muted/35', rowClassName?.(row))}
+              >
                 {columns.map((col) => (
                   <td
                     key={col.key}

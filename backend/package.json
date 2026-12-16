@@ -8,6 +8,8 @@
     "dev": "tsx watch src/app.ts",
     "build": "tsc",
     "start": "node dist/app.js",
+    "expire:subscriptions": "node dist/jobs/expire-subscriptions.js",
+    "expire:subscriptions:dev": "tsx src/jobs/expire-subscriptions.ts",
     "test": "vitest run"
   },
   "dependencies": {

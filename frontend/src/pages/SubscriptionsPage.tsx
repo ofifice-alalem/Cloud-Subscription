@@ -28,6 +28,7 @@ import {
 } from '@/components/forms';
 import { AppLayout, PageHeader, type NavItem } from '@/components/layout';
 import { SubscriptionFormDialog } from '@/components/subscriptions';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -88,6 +89,22 @@ export function SubscriptionsPage() {
   const { toast } = useToast();
 
   const [clients, setClients] = React.useState<Client[]>([]);
+  const [highlightedSubscriptionId, setHighlightedSubscriptionId] = React.useState<number | null>(
+    null
+  );
+  const [activationNotice, setActivationNotice] = React.useState<{
+    title: string;
+    description: string;
+  } | null>(null);
+  const highlightTimerRef = React.useRef<number | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
   const [subscriptions, setSubscriptions] = React.useState<Subscription[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -173,14 +190,42 @@ export function SubscriptionsPage() {
     setIsSubmitting(true);
     resetFormErrors();
 
+    const previousStatus = editingSubscription.status;
+    const previousExpiresAt = editingSubscription.expiresAt;
+
     try {
-      await subscriptionsApi.update(editingSubscription.clientId, values);
+      const updated = await subscriptionsApi.update(editingSubscription.clientId, values);
       await fetchSubscriptionsData();
 
-      toast({
-        title: 'تم تحديث الاشتراك',
-        description: `تم حفظ تعديلات الاشتراك للدومين "${values.domain}".`,
-      });
+      const wasActivated = previousStatus !== 'active' && updated.status === 'active';
+      const wasRenewed =
+        updated.status === 'active' &&
+        (previousStatus === 'expired' ||
+          (Boolean(updated.expiresAt) &&
+            updated.expiresAt !== previousExpiresAt &&
+            new Date(updated.expiresAt!).getTime() >
+              (previousExpiresAt ? new Date(previousExpiresAt).getTime() : 0)));
+
+      if (wasRenewed || wasActivated) {
+        const title = wasRenewed ? 'تم تجديد الاشتراك بنجاح' : 'تم تفعيل الاشتراك بنجاح';
+        const description = `أصبح اشتراك "${updated.domain}" نشطاً الآن.`;
+        toast({ variant: 'success', title, description });
+        setHighlightedSubscriptionId(updated.id);
+        setActivationNotice({ title, description });
+        if (highlightTimerRef.current !== null) {
+          window.clearTimeout(highlightTimerRef.current);
+        }
+        highlightTimerRef.current = window.setTimeout(() => {
+          setHighlightedSubscriptionId(null);
+          setActivationNotice(null);
+        }, 5000);
+      } else {
+        toast({
+          variant: 'success',
+          title: 'تم تحديث الاشتراك',
+          description: `تم حفظ تعديلات الاشتراك للدومين "${values.domain}".`,
+        });
+      }
 
       setEditDialogOpen(false);
       setEditingSubscription(null);
@@ -389,6 +434,15 @@ export function SubscriptionsPage() {
           description="ابحث باسم العميل أو الدومين أو كود التفعيل، أو صفّ حسب حالة الاشتراك."
         >
           <div className="space-y-4">
+            {activationNotice ? (
+              <Alert variant="success">
+                <AlertTitle className="flex items-center gap-2">
+                  <span>{activationNotice.title}</span>
+                  <StatusBadge status="active" label="نشط" />
+                </AlertTitle>
+                <AlertDescription>{activationNotice.description}</AlertDescription>
+              </Alert>
+            ) : null}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="relative flex-1 sm:max-w-sm">
                 <Search
@@ -427,6 +481,11 @@ export function SubscriptionsPage() {
               columns={columns}
               data={filteredSubscriptions}
               rowKey={(row) => String(row.id)}
+              rowClassName={(row) =>
+                row.id === highlightedSubscriptionId
+                  ? 'bg-success-subtle/40 ring-1 ring-inset ring-success/40'
+                  : undefined
+              }
               isLoading={isLoading}
               emptyTitle={hasFilters ? 'لا توجد نتائج مطابقة' : 'لا توجد اشتراكات مسجلة حالياً'}
               emptyDescription={

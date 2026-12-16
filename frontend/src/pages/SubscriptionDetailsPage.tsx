@@ -68,6 +68,19 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [serverErrors, setServerErrors] = React.useState<Record<string, string> | undefined>();
   const [apiError, setApiError] = React.useState<string | null>(null);
+  const [activationNotice, setActivationNotice] = React.useState<{
+    title: string;
+    description: string;
+  } | null>(null);
+  const highlightTimerRef = React.useRef<number | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
 
   const fetchDetails = React.useCallback(async () => {
     setIsLoading(true);
@@ -103,14 +116,40 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
     setServerErrors(undefined);
     setApiError(null);
 
+    const previousStatus = subscription.status;
+    const previousExpiresAt = subscription.expiresAt;
+
     try {
-      await subscriptionsApi.update(subscription.clientId, values);
+      const updated = await subscriptionsApi.update(subscription.clientId, values);
       await fetchDetails();
 
-      toast({
-        title: 'تم تحديث الاشتراك',
-        description: `تم حفظ تعديلات الاشتراك للدومين "${values.domain}".`,
-      });
+      const wasActivated = previousStatus !== 'active' && updated.status === 'active';
+      const wasRenewed =
+        updated.status === 'active' &&
+        (previousStatus === 'expired' ||
+          (Boolean(updated.expiresAt) &&
+            updated.expiresAt !== previousExpiresAt &&
+            new Date(updated.expiresAt!).getTime() >
+              (previousExpiresAt ? new Date(previousExpiresAt).getTime() : 0)));
+
+      if (wasRenewed || wasActivated) {
+        const title = wasRenewed ? 'تم تجديد الاشتراك بنجاح' : 'تم تفعيل الاشتراك بنجاح';
+        const description = `أصبح اشتراك "${updated.domain}" نشطاً الآن.`;
+        toast({ variant: 'success', title, description });
+        setActivationNotice({ title, description });
+        if (highlightTimerRef.current !== null) {
+          window.clearTimeout(highlightTimerRef.current);
+        }
+        highlightTimerRef.current = window.setTimeout(() => {
+          setActivationNotice(null);
+        }, 5000);
+      } else {
+        toast({
+          variant: 'success',
+          title: 'تم تحديث الاشتراك',
+          description: `تم حفظ تعديلات الاشتراك للدومين "${values.domain}".`,
+        });
+      }
       setEditOpen(false);
     } catch (error) {
       if (error instanceof ApiError) {
@@ -202,6 +241,15 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
           />
         ) : (
           <div className="space-y-4">
+            {activationNotice ? (
+              <Alert variant="success">
+                <AlertTitle className="flex items-center gap-2">
+                  <span>{activationNotice.title}</span>
+                  <StatusBadge status="active" label="نشط" />
+                </AlertTitle>
+                <AlertDescription>{activationNotice.description}</AlertDescription>
+              </Alert>
+            ) : null}
             {subscription.lastCommand &&
             (subscription.lastCommand.status === 'pending' ||
               subscription.lastCommand.status === 'delivered') ? (
@@ -237,7 +285,13 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
               </Alert>
             ) : null}
 
-            <section className="overflow-hidden rounded-control border border-border">
+            <section
+              className={`overflow-hidden rounded-control border transition-colors ${
+                activationNotice
+                  ? 'border-success/60 bg-success-subtle/20'
+                  : 'border-border'
+              }`}
+            >
             {/* Row 1: 4-Column Hairline KPI Strip */}
             <div className="grid grid-cols-1 divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-x-reverse lg:grid-cols-4 lg:divide-y-0">
               <div className="p-6">

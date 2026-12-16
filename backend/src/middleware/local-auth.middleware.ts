@@ -1,6 +1,7 @@
 import { Client, Package, Prisma, Subscription } from '@prisma/client';
 import { NextFunction, Request, Response } from 'express';
 import { prisma } from '../config/database';
+import { expireSubscriptionIfOverdue } from '../services/subscription-expiration.service';
 
 export interface LocalAuthContext {
   subscription: Subscription;
@@ -180,6 +181,15 @@ export async function localAuthMiddleware(
           return;
         }
 
+        if (
+          fresh.status === 'active' &&
+          fresh.expiresAt !== null &&
+          fresh.expiresAt.getTime() <= now.getTime()
+        ) {
+          await expireSubscriptionIfOverdue(fresh.id, now);
+          fresh.status = 'expired';
+        }
+
         req.localContext = {
           subscription: fresh,
           client: fresh.client,
@@ -252,6 +262,15 @@ export async function localAuthMiddleware(
       },
       include: { client: true, package: true },
     });
+
+    if (
+      updatedSub.status === 'active' &&
+      updatedSub.expiresAt !== null &&
+      updatedSub.expiresAt.getTime() <= now.getTime()
+    ) {
+      await expireSubscriptionIfOverdue(updatedSub.id, now);
+      updatedSub.status = 'expired';
+    }
 
     req.localContext = {
       subscription: updatedSub,

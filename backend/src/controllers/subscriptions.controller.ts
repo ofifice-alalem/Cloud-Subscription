@@ -5,6 +5,7 @@ import {
   enqueueKillSwitchCommand,
   enqueueSyncPackageCommand,
 } from '../services/remote-commands.service';
+import { processExpiredSubscriptions } from '../services/subscription-expiration.service';
 import { parseClientId } from '../validators/client.validator';
 import {
   validateCreateSubscriptionInput,
@@ -111,6 +112,8 @@ export async function getClientSubscription(req: Request, res: Response): Promis
   }
 
   try {
+    await processExpiredSubscriptions();
+
     const client = await prisma.client.findUnique({ where: { id: clientId } });
     if (!client) {
       throw new HttpError(404, 'Client not found');
