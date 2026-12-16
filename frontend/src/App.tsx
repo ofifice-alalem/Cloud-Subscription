@@ -8,6 +8,7 @@ import { ClientsPage } from '@/pages/ClientsPage';
 import { SubscriptionsPage } from '@/pages/SubscriptionsPage';
 import { SubscriptionCreatePage } from '@/pages/SubscriptionCreatePage';
 import { SubscriptionDetailsPage } from '@/pages/SubscriptionDetailsPage';
+import { RemoteCommandsPage } from '@/pages/RemoteCommandsPage';
 import { LocalSimulatorPage } from '@/pages/LocalSimulatorPage';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -20,6 +21,7 @@ export function App() {
   const isSubscriptionCreateRoute = pathname === '/subscriptions/new';
   const subscriptionDetailsMatch = pathname.match(/^\/subscriptions\/(\d+)$/);
   const isSubscriptionsRoute = pathname === '/subscriptions';
+  const isRemoteCommandsRoute = pathname.startsWith('/remote-commands');
   const isLocalSimulatorRoute = pathname.startsWith('/local-simulator');
   const isComponentsRoute = pathname.startsWith('/components');
   const isThemesRoute = pathname.startsWith('/themes');
@@ -34,6 +36,8 @@ export function App() {
         <SubscriptionDetailsPage clientId={Number(subscriptionDetailsMatch[1])} />
       ) : isSubscriptionsRoute ? (
         <SubscriptionsPage />
+      ) : isRemoteCommandsRoute ? (
+        <RemoteCommandsPage />
       ) : isLocalSimulatorRoute ? (
         <LocalSimulatorPage />
       ) : isThemesRoute ? (
@@ -55,6 +59,9 @@ export function App() {
               </Button>
               <Button asChild variant="outline">
                 <a href="/subscriptions">إدارة الاشتراكات (/subscriptions)</a>
+              </Button>
+              <Button asChild variant="outline">
+                <a href="/remote-commands">الأوامر عن بُعد (/remote-commands)</a>
               </Button>
               <Button asChild variant="outline">
                 <a href="/local-simulator">محاكي المنظومة المحلية (/local-simulator)</a>
