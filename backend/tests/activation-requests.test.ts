@@ -71,13 +71,15 @@ describe('Activation Requests Onboarding Flow', () => {
     const pairingCode = issueRes.body.data.pairingCode as string;
     expect(pairingCode).toMatch(/^PAIR-/);
 
-    // Local system checks status and sees the issued pairingCode
+    // Local system checks status and NEVER receives the pairingCode
     const statusRes = await request(app)
       .get(`/api/local/activation-requests/${reqId}`)
       .query({ deviceId });
     expect(statusRes.status).toBe(200);
     expect(statusRes.body.data.status).toBe('code_issued');
-    expect(statusRes.body.data.pairingCode).toBe(pairingCode);
+    expect(statusRes.body.data.domain).toBe(domain);
+    expect(statusRes.body.data.pairingCode).toBeUndefined();
+    expect(JSON.stringify(statusRes.body)).not.toContain(pairingCode);
 
     // Wrong pairing code is rejected
     const wrongRes = await request(app)
@@ -86,7 +88,7 @@ describe('Activation Requests Onboarding Flow', () => {
     expect(wrongRes.status).toBe(401);
     expect(wrongRes.body.errorCode).toBe('INVALID_CREDENTIALS');
 
-    // Correct pairing code creates client, package, and bound subscription
+    // Correct pairing code creates client, package, and bound subscription with >= 128-bit permanent credential
     const confirmRes = await request(app)
       .post(`/api/local/activation-requests/${reqId}/confirm`)
       .send({ deviceId, pairingCode });
@@ -97,7 +99,14 @@ describe('Activation Requests Onboarding Flow', () => {
     expect(confirmRes.body.data.domain).toBe(domain);
     expect(confirmRes.body.data.deviceId).toBe(deviceId);
     expect(confirmRes.body.data.bindingStatus).toBe('bound');
-    expect(typeof confirmRes.body.data.activationCode).toBe('string');
+    expect(confirmRes.body.data.activationCode).toMatch(/^ACT-[0-9A-F]{32}$/);
+
+    // Reusing an already consumed pairing code is rejected with 409
+    const reuseRes = await request(app)
+      .post(`/api/local/activation-requests/${reqId}/confirm`)
+      .send({ deviceId, pairingCode });
+    expect(reuseRes.status).toBe(409);
+    expect(reuseRes.body.errorCode).toBe('INVALID_STATE');
 
     const createdClient = await prisma.client.findUnique({ where: { id: clientId } });
     expect(createdClient?.phone).toBe(phone);
@@ -139,5 +148,80 @@ describe('Activation Requests Onboarding Flow', () => {
     const updated = await prisma.activationRequest.findUnique({ where: { id: reqId } });
     expect(updated?.status).toBe('expired');
     expect(updated?.clientId).toBeNull();
+  });
+
+  it('invalidates previous pairing code when reissued, enforces brute-force limit, and handles concurrent confirmations atomically', async () => {
+    const suffix = `${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+    const deviceId = `CONC-POS-${suffix}-4321`;
+
+    const submitRes = await request(app)
+      .post('/api/local/activation-requests')
+      .send({ deviceId, phone: '0910004321' });
+    expect(submitRes.status).toBe(201);
+    const reqId = submitRes.body.data.id as number;
+    createdRequestIds.push(reqId);
+
+    const domain = `conc-onboard-${suffix}.example.test`;
+    const issue1 = await request(app)
+      .post(`/api/activation-requests/${reqId}/issue-code`)
+      .send({ domain, expiryMinutes: 15 });
+    expect(issue1.status).toBe(200);
+    const firstCode = issue1.body.data.pairingCode as string;
+
+    // Reissue a second code -> invalidates firstCode
+    const issue2 = await request(app)
+      .post(`/api/activation-requests/${reqId}/issue-code`)
+      .send({ domain, expiryMinutes: 15 });
+    expect(issue2.status).toBe(200);
+    const secondCode = issue2.body.data.pairingCode as string;
+    expect(secondCode).not.toBe(firstCode);
+
+    const oldCodeRes = await request(app)
+      .post(`/api/local/activation-requests/${reqId}/confirm`)
+      .send({ deviceId, pairingCode: firstCode });
+    expect(oldCodeRes.status).toBe(401);
+    expect(oldCodeRes.body.errorCode).toBe('INVALID_CREDENTIALS');
+
+    // Concurrent confirmations with the valid secondCode -> only one succeeds
+    const [conc1, conc2] = await Promise.all([
+      request(app)
+        .post(`/api/local/activation-requests/${reqId}/confirm`)
+        .send({ deviceId, pairingCode: secondCode }),
+      request(app)
+        .post(`/api/local/activation-requests/${reqId}/confirm`)
+        .send({ deviceId, pairingCode: secondCode }),
+    ]);
+
+    const statuses = [conc1.status, conc2.status].sort((a, b) => a - b);
+    expect(statuses).toEqual([200, 409]);
+
+    const winner = conc1.status === 200 ? conc1 : conc2;
+    const winnerClientId = winner.body.data.clientId as number;
+    createdClientIds.push(winnerClientId);
+
+    // Rate limit brute-force protection on a separate request
+    const bruteSubmit = await request(app)
+      .post('/api/local/activation-requests')
+      .send({ deviceId: `BRUTE-${suffix}`, phone: '0911111111' });
+    const bruteId = bruteSubmit.body.data.id as number;
+    createdRequestIds.push(bruteId);
+
+    await request(app)
+      .post(`/api/activation-requests/${bruteId}/issue-code`)
+      .send({ domain: `brute-${suffix}.example.test`, expiryMinutes: 15 })
+      .expect(200);
+
+    for (let i = 0; i < 5; i++) {
+      const attempt = await request(app)
+        .post(`/api/local/activation-requests/${bruteId}/confirm`)
+        .send({ deviceId: `BRUTE-${suffix}`, pairingCode: 'PAIR-BAD0-0000' });
+      expect(attempt.status).toBe(401);
+    }
+
+    const lockedRes = await request(app)
+      .post(`/api/local/activation-requests/${bruteId}/confirm`)
+      .send({ deviceId: `BRUTE-${suffix}`, pairingCode: 'PAIR-BAD0-0000' });
+    expect(lockedRes.status).toBe(429);
+    expect(lockedRes.body.errorCode).toBe('TOO_MANY_REQUESTS');
   });
 });

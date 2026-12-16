@@ -2,7 +2,6 @@ import * as React from 'react';
 import {
   Activity,
   CheckCircle2,
-  Copy,
   Globe,
   KeyRound,
   MonitorSmartphone,
@@ -41,6 +40,7 @@ import {
   canAcknowledgeDelivery,
   canSimulateExecution,
   getConfiguredPublicKeys,
+  maskActivationCode,
   type SignatureVerificationResult,
 } from '@/lib/protocol-crypto';
 import { activationRequestsApi } from '@/services/activation-requests.api';
@@ -120,6 +120,7 @@ export function LocalSimulatorPage() {
   const [persistedBinding, setPersistedBinding] = React.useState<{
     domain: string;
     deviceId: string;
+    activationCode?: string;
     boundAt: string;
   } | null>(null);
 
@@ -136,13 +137,11 @@ export function LocalSimulatorPage() {
   const [onboardReqId, setOnboardReqId] = React.useState<number | null>(null);
   const [onboardStatus, setOnboardStatus] = React.useState<ActivationRequestStatus | null>(null);
   const [onboardDomain, setOnboardDomain] = React.useState<string | null>(null);
-  const [onboardIssuedCode, setOnboardIssuedCode] = React.useState<string | null>(null);
   const [onboardExpiresAt, setOnboardExpiresAt] = React.useState<string | null>(null);
   const [onboardConfirmInput, setOnboardConfirmInput] = React.useState('');
   const [onboardCompletedInfo, setOnboardCompletedInfo] = React.useState<{
     clientId: number;
     domain: string;
-    activationCode: string;
     deviceId: string;
   } | null>(null);
   const [isOnboardBusy, setIsOnboardBusy] = React.useState(false);
@@ -250,14 +249,23 @@ export function LocalSimulatorPage() {
 
   React.useEffect(() => {
     if (activeTarget) {
-      setLocalDeviceId(activeTarget.subscription.deviceId || `SIM-DEV-${activeTarget.client.id}`);
-      setManualActivationCode(activeTarget.subscription.activationCode);
+      let saved: {
+        domain: string;
+        deviceId: string;
+        activationCode?: string;
+        boundAt: string;
+      } | null = null;
       try {
         const raw = localStorage.getItem(`cloud_sub_sim_bound_${activeTarget.client.id}`);
-        setPersistedBinding(raw ? JSON.parse(raw) : null);
+        saved = raw ? JSON.parse(raw) : null;
       } catch {
-        setPersistedBinding(null);
+        saved = null;
       }
+      setPersistedBinding(saved);
+      setLocalDeviceId(
+        saved?.deviceId || activeTarget.subscription.deviceId || `SIM-DEV-${activeTarget.client.id}`
+      );
+      setManualActivationCode('');
     } else {
       setLocalDeviceId('');
       setManualActivationCode('');
@@ -277,11 +285,11 @@ export function LocalSimulatorPage() {
   const authHeaders = React.useMemo(() => {
     if (!activeTarget) return null;
     return {
-      domain: activeTarget.subscription.domain,
-      activationCode: manualActivationCode.trim() || activeTarget.subscription.activationCode,
+      domain: persistedBinding?.domain || activeTarget.subscription.domain,
+      activationCode: manualActivationCode.trim() || persistedBinding?.activationCode || '',
       deviceId: localDeviceId.trim(),
     };
-  }, [activeTarget, localDeviceId, manualActivationCode]);
+  }, [activeTarget, localDeviceId, manualActivationCode, persistedBinding]);
 
   const deviceIdLast4 = React.useMemo(() => {
     const trimmed = localDeviceId.trim();
@@ -324,7 +332,6 @@ export function LocalSimulatorPage() {
       setOnboardReqId(created.id);
       setOnboardStatus(created.status);
       setOnboardDomain(null);
-      setOnboardIssuedCode(null);
       setOnboardExpiresAt(null);
       setOnboardConfirmInput('');
       setOnboardCompletedInfo(null);
@@ -355,14 +362,14 @@ export function LocalSimulatorPage() {
       );
       setOnboardStatus(res.status);
       setOnboardDomain(res.domain);
-      setOnboardIssuedCode(res.pairingCode);
       setOnboardExpiresAt(res.expiresAt);
       appendLog({
         kind: 'response',
         title: `تحديث حالة الطلب #${onboardReqId}: ${res.status}`,
-        detail: res.pairingCode
-          ? `تم إصدار الرمز المؤقت للدومين ${res.domain}`
-          : 'بانتظار إجراء المسؤول في السحابة',
+        detail:
+          res.status === 'code_issued'
+            ? `تم إصدار رمز مؤقت للدومين ${res.domain} — تواصل مع المسؤول لاستلامه.`
+            : 'بانتظار إجراء المسؤول في السحابة',
       });
     } catch (error) {
       const message = error instanceof ApiError ? error.message : 'تعذر جلب حالة الطلب.';
@@ -384,7 +391,6 @@ export function LocalSimulatorPage() {
       setOnboardCompletedInfo({
         clientId: confirmed.clientId,
         domain: confirmed.domain,
-        activationCode: confirmed.activationCode,
         deviceId: confirmed.deviceId,
       });
       try {
@@ -393,6 +399,7 @@ export function LocalSimulatorPage() {
           JSON.stringify({
             domain: confirmed.domain,
             deviceId: confirmed.deviceId,
+            activationCode: confirmed.activationCode,
             boundAt: new Date().toISOString(),
           })
         );
@@ -518,6 +525,7 @@ export function LocalSimulatorPage() {
         const saved = {
           domain: activeTarget.subscription.domain,
           deviceId: authHeaders.deviceId,
+          activationCode: authHeaders.activationCode,
           boundAt: result.exchange.timestamp,
         };
         setPersistedBinding(saved);
@@ -847,7 +855,6 @@ export function LocalSimulatorPage() {
                         setOnboardDeviceId(`POS-NEW-${Math.floor(1000 + Math.random() * 9000)}`);
                         setOnboardReqId(null);
                         setOnboardStatus(null);
-                        setOnboardIssuedCode(null);
                         setOnboardCompletedInfo(null);
                       }}
                     >
@@ -927,37 +934,20 @@ export function LocalSimulatorPage() {
                     />
                   </div>
 
-                  {onboardIssuedCode && onboardStatus === 'code_issued' ? (
+                  {onboardStatus === 'code_issued' ? (
                     <div className="space-y-3 rounded-lg border border-primary/30 bg-primary/5 p-3">
                       <p className="text-xs font-medium text-foreground">
-                        الرمز المؤقت الصادر من السحابة (الدومين: <span dir="ltr">{onboardDomain}</span>):
+                        تم إصدار رمز التفعيل المؤقت في السحابة (الدومين:{' '}
+                        <span dir="ltr">{onboardDomain}</span>). أدخل الرمز الذي استلمته من
+                        مسؤول النظام للتأكيد:
                       </p>
-                      <div className="flex items-center justify-between gap-2 rounded border border-border bg-background px-3 py-2">
-                        <span dir="ltr" className="font-mono text-sm font-bold text-foreground">
-                          {onboardIssuedCode}
-                        </span>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => {
-                            if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                              void navigator.clipboard.writeText(onboardIssuedCode);
-                            }
-                            toast({ title: 'تم نسخ الرمز', description: 'الصقه في الحقل بالأسفل للتأكيد.' });
-                          }}
-                        >
-                          <Copy className="h-3.5 w-3.5" />
-                          <span>نسخ</span>
-                        </Button>
-                      </div>
                       {onboardExpiresAt ? (
                         <p className="text-[11px] text-muted-foreground">
                           ينتهي في: {formatDateTime(onboardExpiresAt)}
                         </p>
                       ) : null}
 
-                      <FormField id="onboard-confirm-code" label="الصق الرمز هنا لتأكيد الربط">
+                      <FormField id="onboard-confirm-code" label="أدخل رمز التفعيل المؤقت">
                         <Input
                           id="onboard-confirm-code"
                           dir="ltr"
@@ -1109,9 +1099,12 @@ export function LocalSimulatorPage() {
                   { label: 'آخر اتصال ناجح', value: formatDateTime(lastSuccessAt) },
                   {
                     label: 'التخزين المحلي الدائم',
-                    value: persistedBinding ? (
+                    value: persistedBinding?.activationCode ? (
                       <div className="flex flex-wrap items-center gap-2">
-                        <StatusBadge status="active" label="محفوظ محلياً" />
+                        <StatusBadge
+                          status="active"
+                          label={`محفوظ محلياً (${maskActivationCode(persistedBinding.activationCode)})`}
+                        />
                         <Button
                           type="button"
                           variant="ghost"
@@ -1193,7 +1186,7 @@ export function LocalSimulatorPage() {
                     <Button
                       size="sm"
                       onClick={() => void runWanCheck()}
-                      disabled={isSending || !localDeviceId.trim()}
+                      disabled={isSending || !localDeviceId.trim() || !authHeaders?.activationCode}
                     >
                       <Globe className="h-3.5 w-3.5" />
                       <span>إرسال فحص WAN الآن</span>
@@ -1204,7 +1197,12 @@ export function LocalSimulatorPage() {
                         size="sm"
                         variant="outline"
                         onClick={() => void runSync()}
-                        disabled={isSending || !localDeviceId.trim() || !isLocalOnline}
+                        disabled={
+                          isSending ||
+                          !localDeviceId.trim() ||
+                          !isLocalOnline ||
+                          !authHeaders?.activationCode
+                        }
                       >
                         <RefreshCw className="h-3.5 w-3.5" />
                         <span>مزامنة الاشتراك</span>
@@ -1212,7 +1210,12 @@ export function LocalSimulatorPage() {
                       <Button
                         size="sm"
                         onClick={() => void runPollPending()}
-                        disabled={isSending || !localDeviceId.trim() || !isLocalOnline}
+                        disabled={
+                          isSending ||
+                          !localDeviceId.trim() ||
+                          !isLocalOnline ||
+                          !authHeaders?.activationCode
+                        }
                       >
                         <Send className="h-3.5 w-3.5" />
                         <span>جلب الأوامر المعلقة (Poll)</span>
@@ -1222,6 +1225,15 @@ export function LocalSimulatorPage() {
                 </div>
               }
             >
+              {!authHeaders?.activationCode ? (
+                <Alert variant="warning" className="mb-4">
+                  <KeyRound className="h-4 w-4" />
+                  <AlertTitle>لا يوجد اعتماد محلي محفوظ لهذا الجهاز</AlertTitle>
+                  <AlertDescription>
+                    أكمل التفعيل الأولي من التبويب الأول لحفظ الاعتماد الدائم محلياً، أو أدخل كود التفعيل يدوياً في حقل الاعتماد أعلاه.
+                  </AlertDescription>
+                </Alert>
+              ) : null}
               {activeTab === 'commands' && !isLocalOnline ? (
                 <Alert variant="warning" className="mb-4">
                   <WifiOff className="h-4 w-4" />

@@ -15,7 +15,38 @@ function generatePairingCode(): string {
 }
 
 function generatePermanentActivationCode(): string {
-  return `ACT-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
+  // 128 bits of cryptographically secure randomness
+  return `ACT-${crypto.randomBytes(16).toString('hex').toUpperCase()}`;
+}
+
+const MAX_PAIRING_ATTEMPTS = 5;
+const PAIRING_LOCK_WINDOW_MS = 5 * 60_000;
+const pairingAttemptTracker = new Map<number, { count: number; lockedUntil: number }>();
+
+function safeCompareCodes(expected: string, actual: string): boolean {
+  const a = Buffer.from(expected, 'utf8');
+  const b = Buffer.from(actual, 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+function isPairingRateLimited(requestId: number, nowMs: number): boolean {
+  const entry = pairingAttemptTracker.get(requestId);
+  if (!entry) return false;
+  if (entry.lockedUntil > nowMs) return true;
+  if (entry.lockedUntil > 0 && entry.lockedUntil <= nowMs) {
+    pairingAttemptTracker.delete(requestId);
+  }
+  return false;
+}
+
+function recordFailedPairingAttempt(requestId: number, nowMs: number): void {
+  const current = pairingAttemptTracker.get(requestId);
+  const nextCount = (current?.count ?? 0) + 1;
+  pairingAttemptTracker.set(requestId, {
+    count: nextCount,
+    lockedUntil: nextCount >= MAX_PAIRING_ATTEMPTS ? nowMs + PAIRING_LOCK_WINDOW_MS : 0,
+  });
 }
 
 function sendError(
@@ -123,7 +154,6 @@ export async function getLocalActivationRequestStatus(req: Request, res: Respons
         id: record.id,
         status: record.status,
         domain: record.domain,
-        pairingCode: record.status === 'code_issued' ? record.pairingCode : null,
         expiresAt: record.expiresAt ? record.expiresAt.toISOString() : null,
         clientId: record.clientId,
         subscriptionId: record.subscriptionId,
@@ -140,8 +170,19 @@ export async function confirmLocalActivationRequest(req: Request, res: Response)
   const deviceId = typeof body?.deviceId === 'string' ? body.deviceId.trim() : '';
   const pairingCode = typeof body?.pairingCode === 'string' ? body.pairingCode.trim() : '';
 
-  if (id === null || !deviceId || !pairingCode) {
+  if (id === null || !deviceId || !pairingCode || pairingCode.length > 64) {
     sendError(res, 400, 'Valid request id, deviceId, and pairingCode are required', 'VALIDATION_ERROR');
+    return;
+  }
+
+  const nowMs = Date.now();
+  if (isPairingRateLimited(id, nowMs)) {
+    sendError(
+      res,
+      429,
+      'Too many invalid pairing attempts. Please wait or request a new pairing code.',
+      'TOO_MANY_REQUESTS'
+    );
     return;
   }
 
@@ -173,7 +214,7 @@ export async function confirmLocalActivationRequest(req: Request, res: Response)
         return { kind: 'expired' as const };
       }
 
-      if (record.pairingCode !== pairingCode) {
+      if (!safeCompareCodes(record.pairingCode, pairingCode)) {
         return { kind: 'wrong_code' as const };
       }
 
@@ -270,6 +311,7 @@ export async function confirmLocalActivationRequest(req: Request, res: Response)
       return;
     }
     if (result.kind === 'wrong_code') {
+      recordFailedPairingAttempt(id, Date.now());
       sendError(res, 401, 'Invalid pairing code', 'INVALID_CREDENTIALS');
       return;
     }
@@ -278,11 +320,19 @@ export async function confirmLocalActivationRequest(req: Request, res: Response)
       return;
     }
 
+    pairingAttemptTracker.delete(id);
     res.status(200).json({
       status: 'ok',
       data: result.data,
     });
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {
+      const current = await prisma.activationRequest.findUnique({ where: { id } });
+      if (current && current.status !== 'code_issued') {
+        sendError(res, 409, 'Activation request is not awaiting confirmation', 'INVALID_STATE');
+        return;
+      }
+    }
     handleServerError(res, error);
   }
 }
@@ -413,6 +463,8 @@ export async function issueActivationCode(req: Request, res: Response): Promise<
         subscriptionExpiresAt: subExpiresAt,
       },
     });
+
+    pairingAttemptTracker.delete(id);
 
     res.status(200).json({
       status: 'ok',

@@ -14,7 +14,6 @@ export interface LocalActivationStatusResponse {
   id: number;
   status: ActivationRequestRecord['status'];
   domain: string | null;
-  pairingCode: string | null;
   expiresAt: string | null;
   clientId: number | null;
   subscriptionId: number | null;
