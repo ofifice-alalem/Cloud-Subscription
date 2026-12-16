@@ -406,3 +406,115 @@ export async function updateClientSubscription(req: Request, res: Response): Pro
     handleControllerError(res, error);
   }
 }
+
+export async function triggerManualKillSwitch(req: Request, res: Response): Promise<void> {
+  const clientId = parseClientId(req.params.id);
+  if (clientId === null) {
+    res.status(400).json({ status: 'error', message: 'Invalid client ID' });
+    return;
+  }
+
+  const body = req.body as Record<string, unknown> | undefined;
+  let reason = 'Manual service shutdown by administrator';
+  if (body && body.reason !== undefined) {
+    if (typeof body.reason !== 'string' || body.reason.trim().length > 255) {
+      res.status(400).json({
+        status: 'error',
+        message: 'Validation failed',
+        errors: { reason: 'reason must be a string up to 255 characters' },
+      });
+      return;
+    }
+    if (body.reason.trim()) {
+      reason = body.reason.trim();
+    }
+  }
+
+  try {
+    const created = await prisma.$transaction(async (tx) => {
+      const client = await tx.client.findUnique({ where: { id: clientId } });
+      if (!client) {
+        throw new HttpError(404, 'Client not found');
+      }
+
+      const subscription = await tx.subscription.findUnique({
+        where: { clientId },
+        select: { id: true, clientId: true, packageId: true, status: true },
+      });
+      if (!subscription) {
+        throw new HttpError(404, 'Subscription not found');
+      }
+
+      const activeKillSwitch = await tx.remoteCommand.findFirst({
+        where: {
+          subscriptionId: subscription.id,
+          commandType: 'kill_switch',
+          status: { in: ['pending', 'delivered'] },
+        },
+        select: { id: true, status: true },
+      });
+
+      if (activeKillSwitch) {
+        throw new HttpError(
+          409,
+          `A kill_switch command (#${activeKillSwitch.id}) is already ${activeKillSwitch.status} for this subscription`
+        );
+      }
+
+      if (subscription.status === 'suspended') {
+        const latestKillSwitch = await tx.remoteCommand.findFirst({
+          where: {
+            subscriptionId: subscription.id,
+            commandType: 'kill_switch',
+          },
+          orderBy: { id: 'desc' },
+          select: { id: true, status: true },
+        });
+        if (!latestKillSwitch || latestKillSwitch.status !== 'failed') {
+          throw new HttpError(409, 'Subscription services are already stopped');
+        }
+      }
+
+      if (subscription.status !== 'suspended') {
+        await tx.subscription.update({
+          where: { id: subscription.id },
+          data: { status: 'suspended' },
+        });
+
+        await tx.subscriptionLog.create({
+          data: {
+            subscriptionId: subscription.id,
+            clientId: subscription.clientId,
+            packageId: subscription.packageId,
+            eventType: 'subscription.manual_kill_switch',
+            status: 'success',
+            message: reason,
+            metadata: {
+              previousStatus: subscription.status,
+              newStatus: 'suspended',
+              trigger: 'manual.kill_switch',
+            },
+          },
+        });
+      }
+
+      return enqueueKillSwitchCommand(tx, subscription, reason, 'manual.kill_switch');
+    });
+
+    res.status(201).json({
+      status: 'ok',
+      data: {
+        commandId: created.id,
+        subscriptionId: created.subscriptionId,
+        clientId,
+        subscriptionStatus: 'suspended',
+        commandType: created.commandType,
+        status: created.status,
+        payload: created.payload,
+        createdAt: created.createdAt.toISOString(),
+      },
+    });
+  } catch (error) {
+    handleControllerError(res, error);
+  }
+}

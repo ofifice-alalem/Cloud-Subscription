@@ -123,6 +123,21 @@ export function LocalSimulatorPage() {
     activationCode?: string;
     boundAt: string;
   } | null>(null);
+  const [localServiceState, setLocalServiceState] = React.useState<{
+    subscriptionServicesActive: boolean;
+    lanInternalActive: boolean;
+    appliedCommandIds: number[];
+    lastAppliedCommandId: number | null;
+    lastKillSwitchReason: string | null;
+    updatedAt: string;
+  }>({
+    subscriptionServicesActive: true,
+    lanInternalActive: true,
+    appliedCommandIds: [],
+    lastAppliedCommandId: null,
+    lastKillSwitchReason: null,
+    updatedAt: new Date().toISOString(),
+  });
 
   // 3-Scenario Tabs + Online/Offline toggle for Commands tab
   const [activeTab, setActiveTab] = React.useState<'onboarding' | 'wan' | 'commands'>('onboarding');
@@ -262,6 +277,32 @@ export function LocalSimulatorPage() {
         saved = null;
       }
       setPersistedBinding(saved);
+      try {
+        const rawSvc = localStorage.getItem(
+          `cloud_sub_sim_service_state_${activeTarget.client.id}`
+        );
+        if (rawSvc) {
+          setLocalServiceState(JSON.parse(rawSvc));
+        } else {
+          setLocalServiceState({
+            subscriptionServicesActive: activeTarget.subscription.status === 'active',
+            lanInternalActive: true,
+            appliedCommandIds: [],
+            lastAppliedCommandId: null,
+            lastKillSwitchReason: null,
+            updatedAt: new Date().toISOString(),
+          });
+        }
+      } catch {
+        setLocalServiceState({
+          subscriptionServicesActive: activeTarget.subscription.status === 'active',
+          lanInternalActive: true,
+          appliedCommandIds: [],
+          lastAppliedCommandId: null,
+          lastKillSwitchReason: null,
+          updatedAt: new Date().toISOString(),
+        });
+      }
       setLocalDeviceId(
         saved?.deviceId || activeTarget.subscription.deviceId || `SIM-DEV-${activeTarget.client.id}`
       );
@@ -691,6 +732,57 @@ export function LocalSimulatorPage() {
         result.error?.message
       );
       if (ok) {
+        const executedCmd = receivedCommands.find((item) => item.commandId === targetCmdId);
+        if (outcome === 'executed' && executedCmd && activeTarget) {
+          setLocalServiceState((prev) => {
+            if (prev.appliedCommandIds.includes(executedCmd.commandId)) {
+              return prev;
+            }
+            const nextState =
+              executedCmd.type === 'kill_switch'
+                ? {
+                    subscriptionServicesActive: false,
+                    lanInternalActive: true, // Preserve internal LAN network operation
+                    appliedCommandIds: [...prev.appliedCommandIds, executedCmd.commandId],
+                    lastAppliedCommandId: Math.max(
+                      prev.lastAppliedCommandId ?? 0,
+                      executedCmd.commandId
+                    ),
+                    lastKillSwitchReason:
+                      (executedCmd.payload as KillSwitchPayload).reason ||
+                      'Manual service shutdown',
+                    updatedAt: new Date().toISOString(),
+                  }
+                : {
+                    subscriptionServicesActive:
+                      prev.lastAppliedCommandId === null ||
+                      executedCmd.commandId > prev.lastAppliedCommandId
+                        ? (executedCmd.payload as SyncPackagePayload).status === 'active'
+                        : prev.subscriptionServicesActive,
+                    lanInternalActive: true,
+                    appliedCommandIds: [...prev.appliedCommandIds, executedCmd.commandId],
+                    lastAppliedCommandId: Math.max(
+                      prev.lastAppliedCommandId ?? 0,
+                      executedCmd.commandId
+                    ),
+                    lastKillSwitchReason:
+                      (executedCmd.payload as SyncPackagePayload).status === 'active'
+                        ? null
+                        : prev.lastKillSwitchReason,
+                    updatedAt: new Date().toISOString(),
+                  };
+            try {
+              localStorage.setItem(
+                `cloud_sub_sim_service_state_${activeTarget.client.id}`,
+                JSON.stringify(nextState)
+              );
+            } catch {
+              // Ignore storage quota errors
+            }
+            return nextState;
+          });
+        }
+
         setReceivedCommands((prev) =>
           prev.map((item) =>
             item.commandId === targetCmdId ? { ...item, status: outcome } : item
@@ -699,7 +791,10 @@ export function LocalSimulatorPage() {
         appendLog({
           kind: outcome === 'executed' ? 'executed' : 'error',
           title: `أُغلقت حالة الأمر #${targetCmdId} كـ ${outcome}`,
-          detail: payload.result.message,
+          detail:
+            outcome === 'executed' && executedCmd?.type === 'kill_switch'
+              ? 'تم إيقاف خدمات الاشتراك في المحاكي مع الحفاظ على عمل الشبكة الداخلية (LAN).'
+              : payload.result.message,
         });
       }
     } finally {
@@ -1143,6 +1238,28 @@ export function LocalSimulatorPage() {
                       />
                     ) : (
                       '—'
+                    ),
+                  },
+                  {
+                    label: 'خدمات الاشتراك (محاكاة محلية)',
+                    value: (
+                      <StatusBadge
+                        status={localServiceState.subscriptionServicesActive ? 'active' : 'error'}
+                        label={
+                          localServiceState.subscriptionServicesActive
+                            ? 'تعمل بشكل طبيعي'
+                            : 'متوقفة (Kill Switch)'
+                        }
+                      />
+                    ),
+                  },
+                  {
+                    label: 'الشبكة الداخلية (LAN — محاكاة)',
+                    value: (
+                      <StatusBadge
+                        status="active"
+                        label="تعمل بشكل طبيعي (محفوظة)"
+                      />
                     ),
                   },
                 ]}

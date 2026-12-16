@@ -8,6 +8,7 @@ import {
 import {
   createClientSubscription,
   getClientSubscription,
+  triggerManualKillSwitch,
   updateClientSubscription,
 } from '../controllers/subscriptions.controller';
 
@@ -21,5 +22,6 @@ router.patch('/:id', updateClient);
 router.get('/:id/subscription', getClientSubscription);
 router.post('/:id/subscription', createClientSubscription);
 router.patch('/:id/subscription', updateClientSubscription);
+router.post('/:id/subscription/kill-switch', triggerManualKillSwitch);
 
 export default router;

@@ -24,6 +24,17 @@ export type UpdateSubscriptionPayload = Partial<CreateSubscriptionPayload> & {
   bindingStatus?: BindingStatus;
 };
 
+export interface ManualKillSwitchResponse {
+  commandId: number;
+  subscriptionId: number;
+  clientId: number;
+  subscriptionStatus?: SubscriptionStatus;
+  commandType: 'kill_switch';
+  status: 'pending' | 'delivered' | 'executed' | 'failed';
+  payload: Record<string, unknown>;
+  createdAt: string;
+}
+
 function toIsoDate(dateInput: string): string {
   return new Date(dateInput).toISOString();
 }
@@ -89,5 +100,15 @@ export const subscriptionsApi = {
       method: 'PATCH',
       body: JSON.stringify(payload),
     });
+  },
+
+  triggerKillSwitch(clientId: number, reason?: string): Promise<ManualKillSwitchResponse> {
+    return apiRequest<ManualKillSwitchResponse>(
+      `/api/clients/${clientId}/subscription/kill-switch`,
+      {
+        method: 'POST',
+        body: JSON.stringify(reason ? { reason } : {}),
+      }
+    );
   },
 };

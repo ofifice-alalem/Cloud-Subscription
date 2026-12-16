@@ -1,24 +1,25 @@
 import * as React from 'react';
 import {
   ArrowRight,
-  CreditCard,
   Globe,
-  Layers,
   Network,
-  Palette,
   Pencil,
+  Power,
+  PowerOff,
+  RefreshCw,
   ShieldCheck,
   User,
-  Users,
 } from 'lucide-react';
 import { EmptyState, LoadingState, StatusBadge, type StatusType } from '@/components/data-display';
-import { AppLayout, PageHeader, type NavItem } from '@/components/layout';
+import { AppLayout, PageHeader } from '@/components/layout';
+import { ConfirmationDialog } from '@/components/overlays';
 import { SubscriptionFormDialog } from '@/components/subscriptions';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { ApiError } from '@/lib/api';
 import { clientsApi } from '@/services/clients.api';
+import { remoteCommandsApi } from '@/services/remote-commands.api';
 import { subscriptionsApi } from '@/services/subscriptions.api';
 import type {
   BindingStatus,
@@ -72,6 +73,16 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
     title: string;
     description: string;
   } | null>(null);
+  const [killSwitchConfirmOpen, setKillSwitchConfirmOpen] = React.useState(false);
+  const [isTriggeringKillSwitch, setIsTriggeringKillSwitch] = React.useState(false);
+  const [reactivateConfirmOpen, setReactivateConfirmOpen] = React.useState(false);
+  const [isReactivating, setIsReactivating] = React.useState(false);
+  const [isRefreshingKillSwitch, setIsRefreshingKillSwitch] = React.useState(false);
+  const [trackedKillSwitch, setTrackedKillSwitch] = React.useState<{
+    id: number;
+    status: 'pending' | 'delivered' | 'executed' | 'failed';
+    errorMessage: string | null;
+  } | null>(null);
   const highlightTimerRef = React.useRef<number | null>(null);
 
   React.useEffect(() => {
@@ -121,6 +132,7 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
 
     try {
       const updated = await subscriptionsApi.update(subscription.clientId, values);
+      setTrackedKillSwitch(null);
       await fetchDetails();
 
       const wasActivated = previousStatus !== 'active' && updated.status === 'active';
@@ -191,6 +203,162 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
   const subBadge = subscription ? subscriptionStatusMap[subscription.status] : null;
   const bindBadge = subscription ? bindingStatusMap[subscription.bindingStatus] : null;
 
+  const activeKillSwitchInfo =
+    trackedKillSwitch ??
+    (subscription?.lastCommand?.commandType === 'kill_switch'
+      ? {
+          id: subscription.lastCommand.id,
+          status: subscription.lastCommand.status,
+          errorMessage: subscription.lastCommand.errorMessage,
+        }
+      : null);
+
+  const hasInFlightKillSwitch =
+    activeKillSwitchInfo !== null &&
+    (activeKillSwitchInfo.status === 'pending' || activeKillSwitchInfo.status === 'delivered');
+
+  const isManualKillSwitchExecuted =
+    activeKillSwitchInfo !== null && activeKillSwitchInfo.status === 'executed';
+
+  const wanBadge: {
+    status: StatusType;
+    shortLabel: string;
+    label: string;
+    kpiSubtitle: string;
+  } = !subscription || !subscription.wanEnabled
+    ? { status: 'inactive', shortLabel: 'معطّلة', label: 'معطّلة', kpiSubtitle: 'محلي فقط' }
+    : subscription.status === 'expired'
+      ? {
+          status: 'warning',
+          shortLabel: 'متوقفة',
+          label: 'متوقفة — الاشتراك منتهي',
+          kpiSubtitle: 'الاشتراك منتهي',
+        }
+      : subscription.status === 'suspended'
+        ? {
+            status: 'error',
+            shortLabel: 'متوقفة',
+            label: 'متوقفة — الاشتراك موقوف',
+            kpiSubtitle: 'الاشتراك موقوف',
+          }
+        : isManualKillSwitchExecuted
+          ? {
+              status: 'error',
+              shortLabel: 'موقوفة يدوياً',
+              label: 'موقوفة يدوياً',
+              kpiSubtitle: 'أمر إيقاف منفّذ',
+            }
+          : {
+              status: 'active',
+              shortLabel: 'مفعّلة',
+              label: 'مفعّلة',
+              kpiSubtitle: 'الربط الخارجي',
+            };
+
+  const handleConfirmKillSwitch = async () => {
+    if (!subscription || isTriggeringKillSwitch) return;
+    setIsTriggeringKillSwitch(true);
+    try {
+      const created = await subscriptionsApi.triggerKillSwitch(subscription.clientId);
+      setTrackedKillSwitch({
+        id: created.commandId,
+        status: created.status,
+        errorMessage: null,
+      });
+      await fetchDetails();
+      toast({
+        variant: 'warning',
+        title: 'تم إرسال أمر إيقاف خدمات العميل',
+        description: `تم إنشاء الأمر #${created.commandId} بحالة قيد الانتظار (pending).`,
+      });
+    } catch (error) {
+      const message =
+        error instanceof ApiError ? error.message : 'تعذر إرسال أمر إيقاف خدمات العميل.';
+      toast({
+        variant: 'destructive',
+        title: 'فشل إرسال أمر الإيقاف',
+        description: message,
+      });
+    } finally {
+      setIsTriggeringKillSwitch(false);
+    }
+  };
+
+  const handleRequestReactivate = () => {
+    if (!subscription) return;
+    if (
+      subscription.wanEnabled &&
+      subscription.expiresAt &&
+      new Date(subscription.expiresAt).getTime() <= Date.now()
+    ) {
+      toast({
+        variant: 'warning',
+        title: 'تاريخ انتهاء الاشتراك منقضٍ',
+        description: 'يرجى تمديد تاريخ انتهاء WAN وتغيير الحالة إلى نشط من نافذة التعديل.',
+      });
+      setServerErrors(undefined);
+      setApiError(null);
+      setEditOpen(true);
+      return;
+    }
+    setReactivateConfirmOpen(true);
+  };
+
+  const handleConfirmReactivate = async () => {
+    if (!subscription || isReactivating) return;
+    setIsReactivating(true);
+    try {
+      const updated = await subscriptionsApi.patch(subscription.clientId, { status: 'active' });
+      setTrackedKillSwitch(null);
+      await fetchDetails();
+
+      const title = 'تمت إعادة تفعيل خدمات العميل';
+      const description = `أصبح اشتراك "${updated.domain}" نشطاً وتم إرسال أمر مزامنة (sync_package) لجهاز العميل.`;
+      toast({ variant: 'success', title, description });
+      setActivationNotice({ title, description });
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+      highlightTimerRef.current = window.setTimeout(() => {
+        setActivationNotice(null);
+      }, 5000);
+    } catch (error) {
+      const message =
+        error instanceof ApiError ? error.message : 'تعذر إعادة تفعيل خدمات العميل.';
+      toast({
+        variant: 'destructive',
+        title: 'فشل إعادة التفعيل',
+        description: message,
+      });
+    } finally {
+      setIsReactivating(false);
+    }
+  };
+
+  const handleRefreshKillSwitchStatus = async () => {
+    if (!activeKillSwitchInfo || isRefreshingKillSwitch) return;
+    setIsRefreshingKillSwitch(true);
+    try {
+      const fresh = await remoteCommandsApi.getById(activeKillSwitchInfo.id);
+      setTrackedKillSwitch({
+        id: fresh.id,
+        status: fresh.status,
+        errorMessage: fresh.errorMessage,
+      });
+      await fetchDetails();
+    } catch (error) {
+      const message =
+        error instanceof ApiError ? error.message : 'تعذر تحديث حالة أمر الإيقاف.';
+      toast({
+        variant: 'destructive',
+        title: 'تعذر تحديث الحالة',
+        description: message,
+      });
+    } finally {
+      setIsRefreshingKillSwitch(false);
+    }
+  };
+
   return (
     <AppLayout
       navItems={APP_NAV_ITEMS}
@@ -211,16 +379,42 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
                 </a>
               </Button>
               {subscription && (
-                <Button
-                  onClick={() => {
-                    setServerErrors(undefined);
-                    setApiError(null);
-                    setEditOpen(true);
-                  }}
-                >
-                  <Pencil className="h-4 w-4" />
-                  <span>تعديل الاشتراك</span>
-                </Button>
+                <>
+                  {subscription.status === 'suspended' ? (
+                    <Button
+                      variant="default"
+                      disabled={isReactivating}
+                      onClick={handleRequestReactivate}
+                    >
+                      <Power className="h-4 w-4" />
+                      <span>
+                        {isReactivating ? 'جارٍ إعادة التفعيل...' : 'إعادة تفعيل الخدمات'}
+                      </span>
+                    </Button>
+                  ) : subscription.status === 'active' ? (
+                    <Button
+                      variant="destructive"
+                      disabled={isTriggeringKillSwitch || hasInFlightKillSwitch}
+                      onClick={() => setKillSwitchConfirmOpen(true)}
+                    >
+                      <PowerOff className="h-4 w-4" />
+                      <span>
+                        {isTriggeringKillSwitch ? 'جارٍ الإرسال...' : 'إيقاف خدمات العميل'}
+                      </span>
+                    </Button>
+                  ) : null}
+                  <Button
+                    variant={subscription.status === 'suspended' ? 'outline' : 'default'}
+                    onClick={() => {
+                      setServerErrors(undefined);
+                      setApiError(null);
+                      setEditOpen(true);
+                    }}
+                  >
+                    <Pencil className="h-4 w-4" />
+                    <span>تعديل الاشتراك</span>
+                  </Button>
+                </>
               )}
             </>
           }
@@ -250,7 +444,85 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
                 <AlertDescription>{activationNotice.description}</AlertDescription>
               </Alert>
             ) : null}
+
+            {activeKillSwitchInfo ? (
+              <Alert
+                variant={
+                  activeKillSwitchInfo.status === 'failed'
+                    ? 'destructive'
+                    : activeKillSwitchInfo.status === 'executed'
+                      ? 'info'
+                      : 'warning'
+                }
+              >
+                <AlertTitle className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex items-center gap-2">
+                    <PowerOff className="h-4 w-4" />
+                    <span>أمر إيقاف خدمات العميل (#{activeKillSwitchInfo.id})</span>
+                    <StatusBadge
+                      status={
+                        activeKillSwitchInfo.status === 'executed'
+                          ? 'active'
+                          : activeKillSwitchInfo.status === 'failed'
+                            ? 'error'
+                            : activeKillSwitchInfo.status === 'delivered'
+                              ? 'info'
+                              : 'pending'
+                      }
+                      label={
+                        activeKillSwitchInfo.status === 'executed'
+                          ? 'تم التنفيذ (executed)'
+                          : activeKillSwitchInfo.status === 'failed'
+                            ? 'فشل التنفيذ (failed)'
+                            : activeKillSwitchInfo.status === 'delivered'
+                              ? 'تم التوصيل (delivered)'
+                              : 'قيد الانتظار (pending)'
+                      }
+                    />
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {activeKillSwitchInfo.status === 'failed' && (
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        disabled={isTriggeringKillSwitch}
+                        onClick={() => setKillSwitchConfirmOpen(true)}
+                      >
+                        <PowerOff className="h-3.5 w-3.5" />
+                        <span>إعادة إرسال الإيقاف</span>
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isRefreshingKillSwitch}
+                      onClick={() => void handleRefreshKillSwitchStatus()}
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      <span>تحديث الحالة</span>
+                    </Button>
+                    <Button variant="outline" size="sm" asChild>
+                      <a href={`/remote-commands/${activeKillSwitchInfo.id}`}>تفاصيل الأمر</a>
+                    </Button>
+                  </div>
+                </AlertTitle>
+                <AlertDescription>
+                  {activeKillSwitchInfo.status === 'executed'
+                    ? 'تم تنفيذ أمر الإيقاف اليدوي بنجاح على جهاز العميل (مع الحفاظ على عمل الشبكة الداخلية LAN).'
+                    : activeKillSwitchInfo.status === 'failed'
+                      ? activeKillSwitchInfo.errorMessage ||
+                        'تعذر تنفيذ أمر إيقاف الخدمات على جهاز العميل.'
+                      : activeKillSwitchInfo.status === 'delivered'
+                        ? 'استلم جهاز العميل أمر إيقاف الخدمات وهو قيد التنفيذ الآن.'
+                        : 'الأمر بانتظار استلامه وتنفيذه من جهاز العميل.'}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+
             {subscription.lastCommand &&
+            subscription.lastCommand.commandType !== 'kill_switch' &&
             (subscription.lastCommand.status === 'pending' ||
               subscription.lastCommand.status === 'delivered') ? (
               <Alert variant="warning">
@@ -265,7 +537,8 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
                   </Button>
                 </AlertDescription>
               </Alert>
-            ) : subscription.lastCommand?.status === 'failed' ? (
+            ) : subscription.lastCommand?.status === 'failed' &&
+              subscription.lastCommand.commandType !== 'kill_switch' ? (
               <Alert variant="destructive">
                 <AlertTitle>
                   فشل تطبيق آخر تعديل على جهاز العميل — لم يُطبّق التعديل
@@ -325,13 +598,8 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
                   {subscription.wanEnabled ? `${subscription.checkIntervalMinutes} د` : '—'}
                 </p>
                 <div className="mt-3 flex items-center gap-2 text-xs">
-                  <StatusBadge
-                    status={subscription.wanEnabled ? 'active' : 'inactive'}
-                    label={subscription.wanEnabled ? 'مفعّلة' : 'معطّلة'}
-                  />
-                  <span className="text-muted-foreground">
-                    {subscription.wanEnabled ? 'الربط الخارجي' : 'محلي فقط'}
-                  </span>
+                  <StatusBadge status={wanBadge.status} label={wanBadge.shortLabel} />
+                  <span className="text-muted-foreground">{wanBadge.kpiSubtitle}</span>
                 </div>
               </div>
 
@@ -476,10 +744,7 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
                       </p>
                     </div>
                   </div>
-                  <StatusBadge
-                    status={subscription.wanEnabled ? 'active' : 'inactive'}
-                    label={subscription.wanEnabled ? 'مفعّلة' : 'معطّلة'}
-                  />
+                  <StatusBadge status={wanBadge.status} label={wanBadge.label} />
                 </div>
 
                 <dl className="mt-5 divide-y divide-border text-sm">
@@ -521,6 +786,25 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
         serverErrors={serverErrors}
         apiError={apiError}
         onSubmit={handleEditSubmit}
+      />
+      <ConfirmationDialog
+        open={killSwitchConfirmOpen}
+        onOpenChange={setKillSwitchConfirmOpen}
+        variant="destructive"
+        title="تأكيد إيقاف خدمات العميل"
+        description="سيؤدي هذا الإجراء إلى إيقاف الاشتراك (suspended) ومنع التحقق الخارجي (WAN)، وإرسال أمر إيقاف فوري (kill_switch) إلى المنظومة المحلية مع الإبقاء على عمل الشبكة الداخلية (LAN). هل أنت متأكد من المتابعة؟"
+        confirmLabel="تأكيد إيقاف الخدمات"
+        cancelLabel="إلغاء"
+        onConfirm={() => void handleConfirmKillSwitch()}
+      />
+      <ConfirmationDialog
+        open={reactivateConfirmOpen}
+        onOpenChange={setReactivateConfirmOpen}
+        title="تأكيد إعادة تفعيل خدمات العميل"
+        description="سيؤدي هذا الإجراء إلى إعادة حالة الاشتراك إلى «نشط» وإرسال أمر مزامنة (sync_package) إلى المنظومة المحلية لاستئناف خدمات الاشتراك للعميل. هل تريد المتابعة؟"
+        confirmLabel="تأكيد إعادة التفعيل"
+        cancelLabel="إلغاء"
+        onConfirm={() => void handleConfirmReactivate()}
       />
     </AppLayout>
   );
