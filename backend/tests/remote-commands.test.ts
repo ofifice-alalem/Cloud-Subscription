@@ -680,7 +680,7 @@ describe('Remote Commands Cloud API (/api/local/*)', () => {
       },
     });
 
-    // Concurrent identical final acknowledgments
+    // Concurrent identical final acknowledgments (different property order, identical result)
     const [res1, res2] = await Promise.all([
       request(app)
         .post(`/api/local/commands/${cmd.id}/executed`)
@@ -698,7 +698,7 @@ describe('Remote Commands Cloud API (/api/local/*)', () => {
         .set('X-Device-Id', 'dev-conc-3')
         .send({
           status: 'failed',
-          result: { success: false, errorCode: 'OTHER_ERR', message: 'Duplicate failure' },
+          result: { message: 'Initial failure', errorCode: 'IO_ERR', success: false },
         }),
     ]);
 
@@ -709,11 +709,38 @@ describe('Remote Commands Cloud API (/api/local/*)', () => {
 
     const afterIdentical = await prisma.remoteCommand.findUnique({ where: { id: cmd.id } });
     expect(afterIdentical?.status).toBe('failed');
+    expect(afterIdentical?.errorMessage).toBe('[IO_ERR] Initial failure');
 
     const execLogs = await prisma.subscriptionLog.count({
       where: { remoteCommandId: cmd.id, eventType: { in: ['command.executed', 'command.failed'] } },
     });
     expect(execLogs).toBe(1);
+
+    // Same status + different errorCode -> 409
+    const diffCodeRes = await request(app)
+      .post(`/api/local/commands/${cmd.id}/executed`)
+      .set('X-Domain', domain)
+      .set('X-Activation-Code', activationCode)
+      .set('X-Device-Id', 'dev-conc-3')
+      .send({
+        status: 'failed',
+        result: { success: false, errorCode: 'OTHER_ERR', message: 'Initial failure' },
+      });
+    expect(diffCodeRes.status).toBe(409);
+    expect(diffCodeRes.body.errorCode).toBe('COMMAND_ALREADY_FINALIZED');
+
+    // Same status + different message -> 409
+    const diffMsgRes = await request(app)
+      .post(`/api/local/commands/${cmd.id}/executed`)
+      .set('X-Domain', domain)
+      .set('X-Activation-Code', activationCode)
+      .set('X-Device-Id', 'dev-conc-3')
+      .send({
+        status: 'failed',
+        result: { success: false, errorCode: 'IO_ERR', message: 'Different message' },
+      });
+    expect(diffMsgRes.status).toBe(409);
+    expect(diffMsgRes.body.errorCode).toBe('COMMAND_ALREADY_FINALIZED');
 
     // Late delivered must not overwrite failed or create command.delivered log
     const lateDelivered = await request(app)
@@ -742,6 +769,57 @@ describe('Remote Commands Cloud API (/api/local/*)', () => {
 
     const finalCmd = await prisma.remoteCommand.findUnique({ where: { id: cmd.id } });
     expect(finalCmd?.status).toBe('failed');
-    expect(finalCmd?.errorMessage).toBe(afterIdentical?.errorMessage);
+    expect(finalCmd?.errorMessage).toBe('[IO_ERR] Initial failure');
+
+    const finalLogsCount = await prisma.subscriptionLog.count({
+      where: { remoteCommandId: cmd.id, eventType: { in: ['command.executed', 'command.failed'] } },
+    });
+    expect(finalLogsCount).toBe(1);
+  });
+
+  it('rejects one of two concurrent same-status acknowledgments when their results differ', async () => {
+    const { subscriptionId, domain, activationCode } = await createClientWithSubscription();
+
+    const cmd = await prisma.remoteCommand.create({
+      data: {
+        subscriptionId,
+        commandType: 'sync_package',
+        status: 'delivered',
+        deliveredAt: new Date('2026-06-01T10:00:00.000Z'),
+        payload: { subscriptionId },
+      },
+    });
+
+    const [resA, resB] = await Promise.all([
+      request(app)
+        .post(`/api/local/commands/${cmd.id}/executed`)
+        .set('X-Domain', domain)
+        .set('X-Activation-Code', activationCode)
+        .set('X-Device-Id', 'dev-conc-4')
+        .send({
+          status: 'failed',
+          result: { success: false, errorCode: 'ERR_A', message: 'Failure A' },
+        }),
+      request(app)
+        .post(`/api/local/commands/${cmd.id}/executed`)
+        .set('X-Domain', domain)
+        .set('X-Activation-Code', activationCode)
+        .set('X-Device-Id', 'dev-conc-4')
+        .send({
+          status: 'failed',
+          result: { success: false, errorCode: 'ERR_B', message: 'Failure B' },
+        }),
+    ]);
+
+    const statuses = [resA.status, resB.status].sort((a, b) => a - b);
+    expect(statuses).toEqual([200, 409]);
+
+    const loser = resA.status === 409 ? resA : resB;
+    expect(loser.body.errorCode).toBe('COMMAND_ALREADY_FINALIZED');
+
+    const finalLogs = await prisma.subscriptionLog.findMany({
+      where: { remoteCommandId: cmd.id, eventType: 'command.failed' },
+    });
+    expect(finalLogs).toHaveLength(1);
   });
 });

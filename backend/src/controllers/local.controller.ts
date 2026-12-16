@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import canonicalize from 'canonicalize';
 import { Request, Response } from 'express';
 import { prisma } from '../config/database';
 import {
@@ -8,8 +9,41 @@ import {
 } from '../services/signing.service';
 import { parseClientId } from '../validators/client.validator';
 
+function areExecutionResultsEqual(persisted: unknown, incoming: unknown): boolean {
+  if (persisted === undefined || incoming === undefined) {
+    return false;
+  }
+  const canonicalPersisted = canonicalize(persisted);
+  const canonicalIncoming = canonicalize(incoming);
+  return (
+    typeof canonicalPersisted === 'string' &&
+    typeof canonicalIncoming === 'string' &&
+    canonicalPersisted === canonicalIncoming
+  );
+}
+
 function computeNextCheckAt(serverNow: Date, checkIntervalMinutes: number): string {
   return new Date(serverNow.getTime() + checkIntervalMinutes * 60_000).toISOString();
+}
+
+async function runTransactionWithRetry<T>(
+  fn: (tx: Prisma.TransactionClient) => Promise<T>,
+  maxAttempts = 3
+): Promise<T> {
+  let attempt = 0;
+  while (true) {
+    attempt += 1;
+    try {
+      return await prisma.$transaction(fn);
+    } catch (error) {
+      const isWriteConflict =
+        error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034';
+      if (!isWriteConflict || attempt >= maxAttempts) {
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 15 * attempt));
+    }
+  }
 }
 
 function sendLocalError(
@@ -267,7 +301,7 @@ export async function acknowledgeCommandDelivered(req: Request, res: Response): 
     const receivedAt =
       typeof req.body?.receivedAt === 'string' ? req.body.receivedAt : serverTime;
 
-    const outcome = await prisma.$transaction(async (tx) => {
+    const outcome = await runTransactionWithRetry(async (tx) => {
       const updatedCount = await tx.remoteCommand.updateMany({
         where: {
           id: commandId,
@@ -398,7 +432,7 @@ export async function reportCommandExecuted(req: Request, res: Response): Promis
     const executedAtMeta =
       typeof body?.executedAt === 'string' ? body.executedAt : serverTime;
 
-    const outcome = await prisma.$transaction(async (tx) => {
+    const outcome = await runTransactionWithRetry(async (tx) => {
       const updatedCount = await tx.remoteCommand.updateMany({
         where: {
           id: commandId,
@@ -458,7 +492,25 @@ export async function reportCommandExecuted(req: Request, res: Response): Promis
       }
 
       if (current.status === status) {
-        return { kind: 'ok' as const, command: current };
+        const expectedEventType =
+          status === 'executed' ? 'command.executed' : 'command.failed';
+        const existingLog = await tx.subscriptionLog.findFirst({
+          where: {
+            remoteCommandId: commandId,
+            eventType: expectedEventType,
+          },
+          orderBy: { id: 'asc' },
+        });
+        const persistedResult =
+          existingLog?.metadata &&
+          typeof existingLog.metadata === 'object' &&
+          !Array.isArray(existingLog.metadata)
+            ? (existingLog.metadata as Record<string, unknown>).result
+            : undefined;
+
+        if (areExecutionResultsEqual(persistedResult, result)) {
+          return { kind: 'ok' as const, command: current };
+        }
       }
 
       return { kind: 'conflict' as const };
