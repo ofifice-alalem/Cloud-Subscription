@@ -822,4 +822,59 @@ describe('Remote Commands Cloud API (/api/local/*)', () => {
     });
     expect(finalLogs).toHaveLength(1);
   });
+
+  it('rejects unbound device with ACTIVATION_CODE_EXPIRED when temporary activation code expired, but keeps bound devices permanently valid', async () => {
+    const expiredSub = await createClientWithSubscription();
+    await request(app)
+      .patch(`/api/clients/${expiredSub.clientId}/subscription`)
+      .send({ activationExpiresAt: '2020-01-01T00:00:00.000Z' })
+      .expect(200);
+
+    const rejectedRes = await request(app)
+      .post('/api/local/subscription/sync')
+      .set('X-Domain', expiredSub.domain)
+      .set('X-Activation-Code', expiredSub.activationCode)
+      .set('X-Device-Id', 'dev-expired-1')
+      .send({});
+
+    expect(rejectedRes.status).toBe(401);
+    expect(rejectedRes.body.errorCode).toBe('ACTIVATION_CODE_EXPIRED');
+
+    const stillUnbound = await prisma.subscription.findUnique({
+      where: { id: expiredSub.subscriptionId },
+    });
+    expect(stillUnbound?.deviceId).toBeNull();
+    expect(stillUnbound?.bindingStatus).toBe('unbound');
+
+    // Valid temporary code binds device, then stays valid even after activationExpiresAt passes
+    const validSub = await createClientWithSubscription();
+    const futureExpiry = new Date(Date.now() + 15 * 60_000).toISOString();
+    await request(app)
+      .patch(`/api/clients/${validSub.clientId}/subscription`)
+      .send({ activationExpiresAt: futureExpiry })
+      .expect(200);
+
+    const boundRes = await request(app)
+      .post('/api/local/subscription/sync')
+      .set('X-Domain', validSub.domain)
+      .set('X-Activation-Code', validSub.activationCode)
+      .set('X-Device-Id', 'dev-permanent-1')
+      .send({});
+    expect(boundRes.status).toBe(200);
+    expect(boundRes.body.data.subscription.bindingStatus).toBe('bound');
+
+    // Simulate time passing after device was already bound
+    await prisma.subscription.update({
+      where: { id: validSub.subscriptionId },
+      data: { activationExpiresAt: new Date('2020-01-01T00:00:00.000Z') },
+    });
+
+    const afterExpiryRes = await request(app)
+      .post('/api/local/subscription/sync')
+      .set('X-Domain', validSub.domain)
+      .set('X-Activation-Code', validSub.activationCode)
+      .set('X-Device-Id', 'dev-permanent-1')
+      .send({});
+    expect(afterExpiryRes.status).toBe(200);
+  });
 });

@@ -21,6 +21,7 @@ function formatSubscriptionResponse(record: SubscriptionWithPackage) {
     packageName: record.package.name,
     domain: record.domain,
     activationCode: record.activationCode,
+    activationExpiresAt: record.activationExpiresAt,
     deviceId: record.deviceId,
     bindingStatus: record.bindingStatus,
     status: record.status,

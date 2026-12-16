@@ -106,8 +106,14 @@ export function LocalSimulatorPage() {
   const [isLoadingTargets, setIsLoadingTargets] = React.useState(true);
   const [selectedClientId, setSelectedClientId] = React.useState<string>('');
 
-  // Editable device ID so operator can test binding & device mismatch
+  // Editable device ID & activation code so operator can test pairing, expiry & mismatch
   const [localDeviceId, setLocalDeviceId] = React.useState<string>('');
+  const [manualActivationCode, setManualActivationCode] = React.useState<string>('');
+  const [persistedBinding, setPersistedBinding] = React.useState<{
+    domain: string;
+    deviceId: string;
+    boundAt: string;
+  } | null>(null);
 
   // Connection & protocol runtime state
   const [connectionState, setConnectionState] = React.useState<
@@ -205,8 +211,17 @@ export function LocalSimulatorPage() {
   React.useEffect(() => {
     if (activeTarget) {
       setLocalDeviceId(activeTarget.subscription.deviceId || `SIM-DEV-${activeTarget.client.id}`);
+      setManualActivationCode(activeTarget.subscription.activationCode);
+      try {
+        const raw = localStorage.getItem(`cloud_sub_sim_bound_${activeTarget.client.id}`);
+        setPersistedBinding(raw ? JSON.parse(raw) : null);
+      } catch {
+        setPersistedBinding(null);
+      }
     } else {
       setLocalDeviceId('');
+      setManualActivationCode('');
+      setPersistedBinding(null);
     }
     setReceivedCommands([]);
     setCommandVerifications({});
@@ -220,10 +235,16 @@ export function LocalSimulatorPage() {
     if (!activeTarget) return null;
     return {
       domain: activeTarget.subscription.domain,
-      activationCode: activeTarget.subscription.activationCode,
+      activationCode: manualActivationCode.trim() || activeTarget.subscription.activationCode,
       deviceId: localDeviceId.trim(),
     };
-  }, [activeTarget, localDeviceId]);
+  }, [activeTarget, localDeviceId, manualActivationCode]);
+
+  const deviceIdLast4 = React.useMemo(() => {
+    const trimmed = localDeviceId.trim();
+    if (!trimmed) return '—';
+    return trimmed.slice(-4);
+  }, [localDeviceId]);
 
   const recordExchangeOutcome = (
     actionLabel: string,
@@ -293,13 +314,33 @@ export function LocalSimulatorPage() {
 
     try {
       const result = await localProtocolApi.syncSubscription(authHeaders);
-      recordExchangeOutcome(
+      const ok = recordExchangeOutcome(
         'مزامنة الاشتراك',
         result.exchange,
         result.error?.errorCode,
         result.error?.message,
         result.verification
       );
+      if (
+        ok &&
+        activeTarget &&
+        result.envelope?.data.subscription.bindingStatus === 'bound'
+      ) {
+        const saved = {
+          domain: activeTarget.subscription.domain,
+          deviceId: authHeaders.deviceId,
+          boundAt: result.exchange.timestamp,
+        };
+        setPersistedBinding(saved);
+        try {
+          localStorage.setItem(
+            `cloud_sub_sim_bound_${activeTarget.client.id}`,
+            JSON.stringify(saved)
+          );
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
     } finally {
       setIsSending(false);
     }
@@ -586,6 +627,27 @@ export function LocalSimulatorPage() {
                       onChange={(e) => setLocalDeviceId(e.target.value)}
                     />
                   </FormField>
+
+                  <FormField
+                    id="sim-activation-code"
+                    label="كود التفعيل المؤقت / الدائم (X-Activation-Code)"
+                    description="أدخل أو الصق رمز التفعيل لتجربة التفعيل الأولي أو انتهاء الصلاحية."
+                  >
+                    <Input
+                      id="sim-activation-code"
+                      dir="ltr"
+                      className="text-end font-mono text-xs"
+                      value={manualActivationCode}
+                      onChange={(e) => setManualActivationCode(e.target.value)}
+                    />
+                  </FormField>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-xs">
+                    <span className="text-muted-foreground">نهاية رقم الجهاز للتحقق الهاتفي:</span>
+                    <span dir="ltr" className="font-mono text-sm font-bold text-foreground">
+                      {deviceIdLast4}
+                    </span>
+                  </div>
                 </div>
               </ContentCard>
 
@@ -615,6 +677,40 @@ export function LocalSimulatorPage() {
                     ),
                   },
                   { label: 'آخر اتصال ناجح', value: formatDateTime(lastSuccessAt) },
+                  {
+                    label: 'التخزين المحلي الدائم',
+                    value: persistedBinding ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <StatusBadge status="active" label="محفوظ محلياً" />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            if (activeTarget) {
+                              localStorage.removeItem(
+                                `cloud_sub_sim_bound_${activeTarget.client.id}`
+                              );
+                            }
+                            setPersistedBinding(null);
+                          }}
+                        >
+                          مسح
+                        </Button>
+                      </div>
+                    ) : (
+                      <StatusBadge status="inactive" label="غير مفعّل بعد" />
+                    ),
+                  },
+                  ...(activeTarget?.subscription.bindingStatus === 'unbound' &&
+                  activeTarget.subscription.activationExpiresAt
+                    ? [
+                        {
+                          label: 'انتهاء كود التفعيل المؤقت',
+                          value: formatDateTime(activeTarget.subscription.activationExpiresAt),
+                        },
+                      ]
+                    : []),
                   {
                     label: 'حالة الاشتراك الحالية',
                     value: activeTarget ? (

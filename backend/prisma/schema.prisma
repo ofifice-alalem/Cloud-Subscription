@@ -88,9 +88,10 @@ model Subscription {
   id             Int                @id @default(autoincrement()) @db.UnsignedInt
   clientId       Int                @unique(map: "uq_subscriptions_client_id") @map("client_id") @db.UnsignedInt
   packageId      Int                @map("package_id") @db.UnsignedInt
-  domain         String             @unique(map: "uq_subscriptions_domain") @db.VarChar(255)
-  activationCode String             @unique(map: "uq_subscriptions_activation_code") @map("activation_code") @db.VarChar(128)
-  deviceId       String?            @unique(map: "uq_subscriptions_device_id") @map("device_id") @db.VarChar(191)
+  domain              String             @unique(map: "uq_subscriptions_domain") @db.VarChar(255)
+  activationCode      String             @unique(map: "uq_subscriptions_activation_code") @map("activation_code") @db.VarChar(128)
+  activationExpiresAt DateTime?          @map("activation_expires_at") @db.DateTime(3)
+  deviceId            String?            @unique(map: "uq_subscriptions_device_id") @map("device_id") @db.VarChar(191)
   bindingStatus  BindingStatus      @default(unbound) @map("binding_status")
   status         SubscriptionStatus @default(active)
   startsAt       DateTime           @default(now()) @map("starts_at") @db.DateTime(3)

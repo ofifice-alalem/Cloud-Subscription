@@ -9,6 +9,7 @@ import type {
 export interface CreateSubscriptionPayload {
   domain: string;
   activationCode: string;
+  activationExpiresAt?: string | null;
   deviceId: string | null;
   status: SubscriptionStatus;
   startsAt?: string;
@@ -27,10 +28,20 @@ function toIsoDate(dateInput: string): string {
   return new Date(dateInput).toISOString();
 }
 
+function toActivationExpiresAt(expiryMinutes?: string): string | null | undefined {
+  if (!expiryMinutes || expiryMinutes === 'keep') return undefined;
+  if (expiryMinutes === 'clear') return null;
+  const minutes = Number(expiryMinutes);
+  if (!Number.isFinite(minutes) || minutes <= 0) return undefined;
+  return new Date(Date.now() + minutes * 60_000).toISOString();
+}
+
 function toPayload(values: SubscriptionFormValues): CreateSubscriptionPayload {
+  const activationExpiresAt = toActivationExpiresAt(values.activationExpiryMinutes);
   return {
     domain: values.domain.trim(),
     activationCode: values.activationCode.trim(),
+    ...(activationExpiresAt !== undefined ? { activationExpiresAt } : {}),
     deviceId: values.deviceId.trim() || null,
     status: values.status,
     ...(values.startsAt ? { startsAt: toIsoDate(values.startsAt) } : {}),
@@ -67,6 +78,13 @@ export const subscriptionsApi = {
 
   update(clientId: number, values: SubscriptionFormValues): Promise<Subscription> {
     const payload: UpdateSubscriptionPayload = toPayload(values);
+    return apiRequest<Subscription>(`/api/clients/${clientId}/subscription`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  patch(clientId: number, payload: UpdateSubscriptionPayload): Promise<Subscription> {
     return apiRequest<Subscription>(`/api/clients/${clientId}/subscription`, {
       method: 'PATCH',
       body: JSON.stringify(payload),

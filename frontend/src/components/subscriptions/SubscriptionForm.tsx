@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Check, Search } from 'lucide-react';
+import { Check, Copy, Search, Sparkles } from 'lucide-react';
 import {
   FormField,
   Input,
@@ -45,6 +45,7 @@ const defaultValues: SubscriptionFormValues = {
   clientId: '',
   domain: '',
   activationCode: '',
+  activationExpiryMinutes: '15',
   deviceId: '',
   status: 'active',
   startsAt: '',
@@ -265,22 +266,90 @@ export function SubscriptionForm({
             required
             error={errors.activationCode ?? serverErrors?.activationCode}
           >
-            <Input
-              id="subscription-activation-code"
-              dir="ltr"
-              className="text-end"
-              value={values.activationCode}
-              onChange={(e) => {
-                setValues((prev) => ({ ...prev, activationCode: e.target.value }));
-                if (errors.activationCode) {
-                  setErrors((prev) => ({ ...prev, activationCode: undefined }));
-                }
-              }}
-              placeholder="ACT-XXXX-XXXX"
-              disabled={isSubmitting}
-            />
+            <div className="flex items-center gap-2">
+              <Input
+                id="subscription-activation-code"
+                dir="ltr"
+                className="flex-1 text-end font-mono"
+                value={values.activationCode}
+                onChange={(e) => {
+                  setValues((prev) => ({ ...prev, activationCode: e.target.value }));
+                  if (errors.activationCode) {
+                    setErrors((prev) => ({ ...prev, activationCode: undefined }));
+                  }
+                }}
+                placeholder="ACT-XXXX-XXXX-XXXX"
+                disabled={isSubmitting}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isSubmitting}
+                onClick={() => {
+                  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+                  const bytes = new Uint8Array(12);
+                  crypto.getRandomValues(bytes);
+                  const part = (offset: number) =>
+                    Array.from(bytes.slice(offset, offset + 4))
+                      .map((b) => chars[b % chars.length])
+                      .join('');
+                  const generated = `ACT-${part(0)}-${part(4)}-${part(8)}`;
+                  setValues((prev) => ({ ...prev, activationCode: generated }));
+                  if (errors.activationCode) {
+                    setErrors((prev) => ({ ...prev, activationCode: undefined }));
+                  }
+                }}
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>توليد كود</span>
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={isSubmitting || !values.activationCode.trim()}
+                onClick={() => {
+                  if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                    void navigator.clipboard.writeText(values.activationCode.trim());
+                  }
+                }}
+                aria-label="نسخ كود التفعيل"
+              >
+                <Copy className="h-3.5 w-3.5" />
+              </Button>
+            </div>
           </FormField>
         </div>
+
+        <FormField
+          id="subscription-activation-expiry"
+          label="صلاحية كود التفعيل المؤقت"
+          description="تُطبَّق قبل أول ربط للجهاز فقط؛ بعد نجاح الربط يصبح الاشتراك دائماً."
+          error={serverErrors?.activationExpiresAt}
+        >
+          <Select
+            value={values.activationExpiryMinutes || (mode === 'create' ? '15' : 'keep')}
+            onValueChange={(value) =>
+              setValues((prev) => ({ ...prev, activationExpiryMinutes: value }))
+            }
+            disabled={isSubmitting}
+          >
+            <SelectTrigger id="subscription-activation-expiry">
+              <SelectValue placeholder="الإبقاء على الحالة الحالية" />
+            </SelectTrigger>
+            <SelectContent>
+              {mode === 'edit' ? (
+                <SelectItem value="keep">الإبقاء على الصلاحية الحالية</SelectItem>
+              ) : null}
+              <SelectItem value="10">10 دقائق</SelectItem>
+              <SelectItem value="15">15 دقيقة (موصى به)</SelectItem>
+              <SelectItem value="30">30 دقيقة</SelectItem>
+              <SelectItem value="60">ساعة واحدة</SelectItem>
+              <SelectItem value="clear">بدون انتهاء مؤقت (دائم)</SelectItem>
+            </SelectContent>
+          </Select>
+        </FormField>
 
         <div className="grid gap-4 sm:grid-cols-3">
           <FormField

@@ -5,6 +5,7 @@ export interface CreateSubscriptionInput {
   subscription: {
     domain: string;
     activationCode: string;
+    activationExpiresAt?: Date | null;
     deviceId?: string | null;
     bindingStatus?: BindingStatus;
     status?: SubscriptionStatus;
@@ -25,6 +26,7 @@ export interface UpdateSubscriptionInput {
   subscription: {
     domain?: string;
     activationCode?: string;
+    activationExpiresAt?: Date | null;
     deviceId?: string | null;
     bindingStatus?: BindingStatus;
     status?: SubscriptionStatus;
@@ -184,6 +186,13 @@ export function validateCreateSubscriptionInput(
 
   const domain = parseRequiredString(body.domain, 'domain', 255, errors);
   const activationCode = parseRequiredString(body.activationCode, 'activationCode', 128, errors);
+  const activationExpiresAt = parseDateValue(
+    body.activationExpiresAt,
+    'activationExpiresAt',
+    false,
+    errors,
+    true
+  );
   const deviceId = parseOptionalNullableString(body.deviceId, 'deviceId', 191, errors);
   const startsAt = parseDateValue(body.startsAt, 'startsAt', false, errors) ?? undefined;
   const wanEnabled = parseBooleanValue(body.wanEnabled, 'wanEnabled', errors) ?? false;
@@ -228,6 +237,7 @@ export function validateCreateSubscriptionInput(
       subscription: {
         domain,
         activationCode,
+        ...(activationExpiresAt !== undefined ? { activationExpiresAt } : {}),
         ...(deviceId !== undefined ? { deviceId } : {}),
         ...(bindingStatus !== undefined ? { bindingStatus } : {}),
         ...(status !== undefined ? { status } : {}),
@@ -273,6 +283,17 @@ export function validateUpdateSubscriptionInput(
       128,
       errors
     );
+  }
+
+  const activationExpiresAt = parseDateValue(
+    body.activationExpiresAt,
+    'activationExpiresAt',
+    false,
+    errors,
+    true
+  );
+  if (activationExpiresAt !== undefined) {
+    subscriptionData.activationExpiresAt = activationExpiresAt;
   }
 
   const deviceId = parseOptionalNullableString(body.deviceId, 'deviceId', 191, errors);

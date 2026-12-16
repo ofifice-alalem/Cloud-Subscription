@@ -15,6 +15,7 @@ export interface Subscription {
   packageName: string;
   domain: string;
   activationCode: string;
+  activationExpiresAt?: string | null;
   deviceId: string | null;
   bindingStatus: BindingStatus;
   status: SubscriptionStatus;
@@ -40,6 +41,7 @@ export interface SubscriptionFormValues {
   clientId: string;
   domain: string;
   activationCode: string;
+  activationExpiryMinutes?: string;
   deviceId: string;
   status: SubscriptionStatus;
   startsAt: string;

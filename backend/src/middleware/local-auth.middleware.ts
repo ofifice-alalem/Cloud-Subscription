@@ -77,8 +77,38 @@ export async function localAuthMiddleware(
 
     const now = new Date();
 
-    // Unbound device: bind atomically so concurrent requests cannot bind two different devices
+    // Unbound device: reject expired temporary activation codes, otherwise bind atomically
     if (subscription.deviceId === null) {
+      if (
+        subscription.activationExpiresAt !== null &&
+        subscription.activationExpiresAt.getTime() <= now.getTime()
+      ) {
+        await prisma.subscriptionLog.create({
+          data: {
+            subscriptionId: subscription.id,
+            clientId: subscription.clientId,
+            packageId: subscription.packageId,
+            eventType: 'api.local.auth_rejected',
+            status: 'rejected',
+            message: 'Temporary activation code has expired',
+            metadata: {
+              domain,
+              activationCodeMasked: maskActivationCode(activationCode),
+              deviceId,
+              reason: 'ACTIVATION_CODE_EXPIRED',
+              activationExpiresAt: subscription.activationExpiresAt.toISOString(),
+            },
+          },
+        });
+
+        res.status(401).json({
+          status: 'error',
+          errorCode: 'ACTIVATION_CODE_EXPIRED',
+          message: 'Temporary activation code has expired',
+        });
+        return;
+      }
+
       try {
         const boundResult = await prisma.$transaction(async (tx) => {
           const updated = await tx.subscription.updateMany({
