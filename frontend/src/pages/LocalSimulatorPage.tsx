@@ -36,6 +36,12 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { ApiError } from '@/lib/api';
+import {
+  canAcknowledgeDelivery,
+  canSimulateExecution,
+  getConfiguredPublicKeys,
+  type SignatureVerificationResult,
+} from '@/lib/protocol-crypto';
 import { clientsApi } from '@/services/clients.api';
 import { localProtocolApi } from '@/services/local-protocol.api';
 import { subscriptionsApi } from '@/services/subscriptions.api';
@@ -129,15 +135,24 @@ export function LocalSimulatorPage() {
 
   // Connection & protocol runtime state
   const [connectionState, setConnectionState] = React.useState<
-    'idle' | 'connected' | 'unavailable' | 'error'
+    'idle' | 'connected' | 'untrusted' | 'unavailable' | 'error'
   >('idle');
   const [lastSuccessAt, setLastSuccessAt] = React.useState<string | null>(null);
+  const [verificationWarning, setVerificationWarning] = React.useState<string | null>(null);
   const [isSending, setIsSending] = React.useState(false);
 
   // Protocol exchange viewer & received commands
   const [lastExchange, setLastExchange] = React.useState<SimulatorHttpExchange | null>(null);
   const [receivedCommands, setReceivedCommands] = React.useState<SignedRemoteCommand[]>([]);
+  const [commandVerifications, setCommandVerifications] = React.useState<
+    Record<number, SignatureVerificationResult>
+  >({});
   const [selectedCommandId, setSelectedCommandId] = React.useState<number | null>(null);
+
+  const hasConfiguredPublicKeys = React.useMemo(
+    () => Object.keys(getConfiguredPublicKeys()).length > 0,
+    []
+  );
 
   // Execution simulation inputs
   const [failureErrorCode, setFailureErrorCode] = React.useState('LOCAL_STORAGE_WRITE_FAILED');
@@ -218,8 +233,10 @@ export function LocalSimulatorPage() {
       setLocalDeviceId('');
     }
     setReceivedCommands([]);
+    setCommandVerifications({});
     setSelectedCommandId(null);
     setLastExchange(null);
+    setVerificationWarning(null);
     setConnectionState('idle');
   }, [activeTarget?.client.id]);
 
@@ -243,11 +260,31 @@ export function LocalSimulatorPage() {
     actionLabel: string,
     exchange: SimulatorHttpExchange,
     errorCode?: string,
-    errorMessage?: string
+    errorMessage?: string,
+    verification?: SignatureVerificationResult
   ) => {
     setLastExchange(exchange);
 
     if (exchange.ok) {
+      if (verification && !verification.verified) {
+        setConnectionState('untrusted');
+        const msg = verification.message || 'فشل التحقق من التوقيع الرقمي Ed25519.';
+        setVerificationWarning(msg);
+        appendLog({
+          kind: 'error',
+          title: `رفض التحقق الرقمي: ${actionLabel}`,
+          detail: `${exchange.method} ${exchange.endpoint} — ${verification.reason}: ${msg}`,
+          httpStatus: exchange.httpStatus,
+        });
+        toast({
+          variant: 'destructive',
+          title: 'استجابة غير موثوقة',
+          description: msg,
+        });
+        return false;
+      }
+
+      setVerificationWarning(null);
       setConnectionState('connected');
       setLastSuccessAt(exchange.timestamp);
       appendLog({
@@ -259,6 +296,7 @@ export function LocalSimulatorPage() {
       return true;
     }
 
+    setVerificationWarning(null);
     const isMissing = errorCode === 'ENDPOINT_NOT_IMPLEMENTED';
     setConnectionState(isMissing ? 'unavailable' : 'error');
     appendLog({
@@ -290,7 +328,8 @@ export function LocalSimulatorPage() {
         'مزامنة الاشتراك',
         result.exchange,
         result.error?.errorCode,
-        result.error?.message
+        result.error?.message,
+        result.verification
       );
     } finally {
       setIsSending(false);
@@ -312,7 +351,8 @@ export function LocalSimulatorPage() {
         'فحص WAN',
         result.exchange,
         result.error?.errorCode,
-        result.error?.message
+        result.error?.message,
+        result.verification
       );
     } finally {
       setIsSending(false);
@@ -330,19 +370,25 @@ export function LocalSimulatorPage() {
 
     try {
       const result = await localProtocolApi.pollPendingCommands(authHeaders);
+      if (result.envelope) {
+        setCommandVerifications(result.commandVerifications ?? {});
+        const commands = result.envelope.data.commands;
+        setReceivedCommands(commands);
+        setSelectedCommandId(commands[0]?.commandId ?? null);
+      }
+
       const ok = recordExchangeOutcome(
         'جلب الأوامر المعلقة',
         result.exchange,
         result.error?.errorCode,
-        result.error?.message
+        result.error?.message,
+        result.verification
       );
       if (ok && result.envelope) {
         const commands = result.envelope.data.commands;
-        setReceivedCommands(commands);
-        setSelectedCommandId(commands[0]?.commandId ?? null);
         appendLog({
           kind: 'command',
-          title: `تم استلام ${commands.length} أمر/أوامر`,
+          title: `تم استلام والتحقق من ${commands.length} أمر/أوامر`,
           detail:
             commands.length > 0
               ? `المعرّفات: ${commands.map((c) => `#${c.commandId} (${c.type})`).join(', ')}`
@@ -452,14 +498,25 @@ export function LocalSimulatorPage() {
     [receivedCommands, selectedCommandId]
   );
 
+  const selectedCommandVerification = selectedCommand
+    ? commandVerifications[selectedCommand.commandId]
+    : undefined;
+  const isSelectedCommandVerified = Boolean(selectedCommandVerification?.verified);
+  const canExecuteSelected =
+    Boolean(selectedCommand) &&
+    isSelectedCommandVerified &&
+    canSimulateExecution(selectedCommand!.status);
+
   const connectionBadge: { status: StatusType; label: string } =
     connectionState === 'connected'
-      ? { status: 'active', label: 'متصل بالسحابة' }
-      : connectionState === 'unavailable'
-        ? { status: 'warning', label: 'واجهة /api/local غير متوفرة بعد' }
-        : connectionState === 'error'
-          ? { status: 'error', label: 'خطأ في الاتصال / المصادقة' }
-          : { status: 'inactive', label: 'في انتظار الاختبار' };
+      ? { status: 'active', label: 'متصل بالسحابة وموثّق' }
+      : connectionState === 'untrusted'
+        ? { status: 'error', label: 'استجابة غير موثوقة (فشل التوقيع)' }
+        : connectionState === 'unavailable'
+          ? { status: 'warning', label: 'واجهة /api/local غير متوفرة بعد' }
+          : connectionState === 'error'
+            ? { status: 'error', label: 'خطأ في الاتصال / المصادقة' }
+            : { status: 'inactive', label: 'في انتظار الاختبار' };
 
   return (
     <AppLayout
@@ -479,6 +536,24 @@ export function LocalSimulatorPage() {
             </Button>
           }
         />
+
+        {!hasConfiguredPublicKeys && (
+          <Alert variant="warning">
+            <ShieldAlert className="h-4 w-4" />
+            <AlertTitle>المفتاح العام للسحابة (Ed25519) غير مهيأ</AlertTitle>
+            <AlertDescription>
+              لم يتم ضبط <code>VITE_CLOUD_PUBLIC_KEY</code> أو <code>VITE_CLOUD_PUBLIC_KEYS</code>. لن يقبل المحاكي أي استجابة أو أمر كموثوق حتى يتم توفير المفتاح العام السحابي.
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {verificationWarning && (
+          <Alert variant="destructive">
+            <ShieldAlert className="h-4 w-4" />
+            <AlertTitle>فشل التحقق من التوقيع الرقمي</AlertTitle>
+            <AlertDescription>{verificationWarning}</AlertDescription>
+          </Alert>
+        )}
 
         {connectionState === 'unavailable' && (
           <Alert variant="warning">
@@ -663,6 +738,8 @@ export function LocalSimulatorPage() {
                   <div className="space-y-3">
                     {receivedCommands.map((cmd) => {
                       const badge = commandStatusMap[cmd.status];
+                      const verification = commandVerifications[cmd.commandId];
+                      const isVerified = Boolean(verification?.verified);
                       const isSelected = cmd.commandId === selectedCommandId;
                       return (
                         <div
@@ -682,6 +759,10 @@ export function LocalSimulatorPage() {
                               <span className="rounded-badge bg-secondary px-2 py-0.5 font-mono text-xs text-secondary-foreground">
                                 {cmd.type}
                               </span>
+                              <StatusBadge
+                                status={isVerified ? 'active' : 'error'}
+                                label={isVerified ? 'توقيع موثوق' : 'توقيع غير موثوق'}
+                              />
                             </div>
                             <div className="flex items-center gap-2">
                               <StatusBadge status={badge.status} label={badge.label} />
@@ -689,7 +770,9 @@ export function LocalSimulatorPage() {
                                 type="button"
                                 size="sm"
                                 variant="outline"
-                                disabled={isSending || cmd.status !== 'pending'}
+                                disabled={
+                                  isSending || !isVerified || !canAcknowledgeDelivery(cmd.status)
+                                }
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   void handleAcknowledgeDelivered(cmd);
@@ -699,6 +782,11 @@ export function LocalSimulatorPage() {
                               </Button>
                             </div>
                           </div>
+                          {!isVerified && verification?.message && (
+                            <p className="mt-1.5 text-xs font-medium text-destructive">
+                              {verification.message}
+                            </p>
+                          )}
                           <p className="mt-1.5 text-xs text-muted-foreground">
                             تاريخ الإنشاء: {formatDateTime(cmd.createdAt)}
                           </p>
@@ -730,19 +818,41 @@ export function LocalSimulatorPage() {
                       </span>
                     </div>
 
+                    {!isSelectedCommandVerified ? (
+                      <Alert variant="destructive">
+                        <AlertDescription>
+                          {selectedCommandVerification?.message ||
+                            'لا يمكن محاكاة تنفيذ أمر لم ينجح التحقق من توقيعه الرقمي.'}
+                        </AlertDescription>
+                      </Alert>
+                    ) : selectedCommand.status === 'pending' ? (
+                      <Alert variant="warning">
+                        <AlertDescription>
+                          يجب تأكيد استلام الأمر (delivered) أولاً قبل محاكاة التنفيذ.
+                        </AlertDescription>
+                      </Alert>
+                    ) : (selectedCommand.status === 'executed' ||
+                        selectedCommand.status === 'failed') && (
+                      <Alert>
+                        <AlertDescription>
+                          تم إغلاق هذا الأمر بحالة ({selectedCommand.status}) ولا يمكن إعادة إرسال نتيجة التنفيذ.
+                        </AlertDescription>
+                      </Alert>
+                    )}
+
                     <FormField id="sim-success-msg" label="رسالة النجاح (result.message)">
                       <Input
                         id="sim-success-msg"
                         value={successMessage}
                         onChange={(e) => setSuccessMessage(e.target.value)}
-                        disabled={isSending}
+                        disabled={isSending || !canExecuteSelected}
                       />
                     </FormField>
 
                     <Button
                       className="w-full"
                       variant="success"
-                      disabled={isSending}
+                      disabled={isSending || !canExecuteSelected}
                       onClick={() => void handleSimulateExecution('executed')}
                     >
                       <CheckCircle2 className="h-4 w-4" />
@@ -757,7 +867,7 @@ export function LocalSimulatorPage() {
                           className="text-end font-mono text-xs"
                           value={failureErrorCode}
                           onChange={(e) => setFailureErrorCode(e.target.value)}
-                          disabled={isSending}
+                          disabled={isSending || !canExecuteSelected}
                         />
                       </FormField>
                       <FormField id="sim-err-msg" label="رسالة الفشل (result.message)">
@@ -765,13 +875,13 @@ export function LocalSimulatorPage() {
                           id="sim-err-msg"
                           value={failureMessage}
                           onChange={(e) => setFailureMessage(e.target.value)}
-                          disabled={isSending}
+                          disabled={isSending || !canExecuteSelected}
                         />
                       </FormField>
                       <Button
                         className="w-full"
                         variant="destructive"
-                        disabled={isSending}
+                        disabled={isSending || !canExecuteSelected}
                         onClick={() => void handleSimulateExecution('failed')}
                       >
                         <XCircle className="h-4 w-4" />

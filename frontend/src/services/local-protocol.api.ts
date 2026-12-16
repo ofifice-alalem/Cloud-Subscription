@@ -1,3 +1,10 @@
+import {
+  buildCommandCanonicalPayload,
+  buildEndpointCanonicalPayload,
+  maskActivationCode,
+  verifyEd25519Signature,
+  type SignatureVerificationResult,
+} from '@/lib/protocol-crypto';
 import type {
   CommandDeliveredResponseData,
   CommandExecutedResponseData,
@@ -15,12 +22,29 @@ export interface LocalProtocolCallResult<T> {
   exchange: SimulatorHttpExchange;
   envelope: LocalProtocolEnvelope<T> | null;
   error: LocalProtocolErrorResponse | null;
+  verification?: SignatureVerificationResult;
+  commandVerifications?: Record<number, SignatureVerificationResult>;
 }
 
-function buildHeaders(auth: LocalAuthHeaders, includeContentType: boolean): Record<string, string> {
+function buildRealHeaders(
+  auth: LocalAuthHeaders,
+  includeContentType: boolean
+): Record<string, string> {
   return {
     'X-Domain': auth.domain.trim(),
     'X-Activation-Code': auth.activationCode.trim(),
+    'X-Device-Id': auth.deviceId.trim(),
+    ...(includeContentType ? { 'Content-Type': 'application/json' } : {}),
+  };
+}
+
+function buildMaskedHeaders(
+  auth: LocalAuthHeaders,
+  includeContentType: boolean
+): Record<string, string> {
+  return {
+    'X-Domain': auth.domain.trim(),
+    'X-Activation-Code': maskActivationCode(auth.activationCode),
     'X-Device-Id': auth.deviceId.trim(),
     ...(includeContentType ? { 'Content-Type': 'application/json' } : {}),
   };
@@ -32,14 +56,15 @@ async function callLocalEndpoint<T>(
   auth: LocalAuthHeaders,
   body?: unknown
 ): Promise<LocalProtocolCallResult<T>> {
-  const headers = buildHeaders(auth, method === 'POST');
+  const realHeaders = buildRealHeaders(auth, method === 'POST');
+  const displayHeaders = buildMaskedHeaders(auth, method === 'POST');
   const timestamp = new Date().toISOString();
 
   let response: Response;
   try {
     response = await fetch(endpoint, {
       method,
-      headers,
+      headers: realHeaders,
       ...(method === 'POST' ? { body: JSON.stringify(body ?? {}) } : {}),
     });
   } catch {
@@ -53,7 +78,7 @@ async function callLocalEndpoint<T>(
         timestamp,
         method,
         endpoint,
-        headers,
+        headers: displayHeaders,
         requestBody: method === 'POST' ? (body ?? {}) : undefined,
         httpStatus: null,
         responseBody: errorPayload,
@@ -95,7 +120,7 @@ async function callLocalEndpoint<T>(
         timestamp,
         method,
         endpoint,
-        headers,
+        headers: displayHeaders,
         requestBody: method === 'POST' ? (body ?? {}) : undefined,
         httpStatus: response.status,
         responseBody: errBody,
@@ -112,7 +137,7 @@ async function callLocalEndpoint<T>(
       timestamp,
       method,
       endpoint,
-      headers,
+      headers: displayHeaders,
       requestBody: method === 'POST' ? (body ?? {}) : undefined,
       httpStatus: response.status,
       responseBody: envelope,
@@ -124,25 +149,74 @@ async function callLocalEndpoint<T>(
 }
 
 export const localProtocolApi = {
-  syncSubscription(auth: LocalAuthHeaders) {
-    return callLocalEndpoint<SubscriptionSyncResponseData>(
+  async syncSubscription(
+    auth: LocalAuthHeaders
+  ): Promise<LocalProtocolCallResult<SubscriptionSyncResponseData>> {
+    const result = await callLocalEndpoint<SubscriptionSyncResponseData>(
       'POST',
       '/api/local/subscription/sync',
       auth,
       {}
     );
+    if (!result.envelope) return result;
+
+    const verification = await verifyEd25519Signature(
+      buildEndpointCanonicalPayload('/api/local/subscription/sync', result.envelope),
+      result.envelope.signature,
+      result.envelope.algorithm,
+      result.envelope.keyId
+    );
+    return { ...result, verification };
   },
 
-  wanCheck(auth: LocalAuthHeaders) {
-    return callLocalEndpoint<WanCheckResponseData>('POST', '/api/local/wan-check', auth, {});
+  async wanCheck(auth: LocalAuthHeaders): Promise<LocalProtocolCallResult<WanCheckResponseData>> {
+    const result = await callLocalEndpoint<WanCheckResponseData>(
+      'POST',
+      '/api/local/wan-check',
+      auth,
+      {}
+    );
+    if (!result.envelope) return result;
+
+    const verification = await verifyEd25519Signature(
+      buildEndpointCanonicalPayload('/api/local/wan-check', result.envelope),
+      result.envelope.signature,
+      result.envelope.algorithm,
+      result.envelope.keyId
+    );
+    return { ...result, verification };
   },
 
-  pollPendingCommands(auth: LocalAuthHeaders) {
-    return callLocalEndpoint<PendingCommandsResponseData>(
+  async pollPendingCommands(
+    auth: LocalAuthHeaders
+  ): Promise<LocalProtocolCallResult<PendingCommandsResponseData>> {
+    const result = await callLocalEndpoint<PendingCommandsResponseData>(
       'GET',
       '/api/local/commands/pending',
       auth
     );
+    if (!result.envelope) return result;
+
+    const commandVerifications: Record<number, SignatureVerificationResult> = {};
+    for (const command of result.envelope.data.commands) {
+      commandVerifications[command.commandId] = await verifyEd25519Signature(
+        buildCommandCanonicalPayload(command),
+        command.signature,
+        command.algorithm,
+        command.keyId
+      );
+    }
+
+    const allVerified = Object.values(commandVerifications).every((v) => v.verified);
+    const firstFailure = Object.values(commandVerifications).find((v) => !v.verified);
+
+    return {
+      ...result,
+      verification: allVerified
+        ? { verified: true }
+        : (firstFailure ?? { verified: false, reason: 'INVALID_SIGNATURE' }),
+      commandVerifications,
+    };
   },
 
   acknowledgeDelivered(auth: LocalAuthHeaders, commandId: number, receivedAt: string) {
