@@ -2,31 +2,30 @@
 
 > **الحالة:** مواصفة البروتوكول الرسمية (بانتظار التنفيذ)  
 > **النطاق:** منظومة الاشتراكات السحابية ↔ المنظومة المحلية (`Perfumes_v2`)  
-> **النقل:** HTTPS (`TLS 1.2+`) عبر الاستعلام الدوري (`Pull-Based Requests`)  
+> **النقل:** HTTPS (`TLS 1.2+`) عبر طلبات سحب دورية (`Pull-Based Requests`)  
 > **التوافق مع قاعدة البيانات:** جداول `subscriptions` و`packages` و`remote_commands` و`subscription_logs` في `backend/prisma/schema.prisma`
 
 ---
 
 ## 1. نظرة عامة على المعمارية
 
-### 1.1 نموذج التواصل
 نظراً لأن المنظومة السحابية تعمل على استضافة مشتركة (`Libyan Spider / Rodan`) ولأن المحلات قد تتعرض لانقطاعات مؤقتة في الإنترنت، **يعتمد التواصل بين السحابة والمحلي على طلبات HTTPS من الطرف المحلي**:
 
 1. **الطرف السحابي (المرجع المعتمد):**
    - يحفظ بيانات العملاء والباقات والاشتراكات والأوامر والسجلات في MariaDB.
-   - يُنشئ تلقائياً أوامر `sync_package` أو `kill_switch` في `remote_commands` عند حدوث تعديلات مؤثرة على الاشتراك، أو عند إصدار أمر يدوي من الإدارة.
-   - يوقّع كل استجابة مزامنة، وكل استجابة فحص WAN، وكل أمر صادر رقمياً باستخدام **المفتاح الخاص (`Private Key`)** السحابي.
+   - يُنشئ تلقائياً أوامر `sync_package` أو `kill_switch` في `remote_commands` عند حدوث تعديلات مؤثرة على الاشتراك أو العميل، أو عند إصدار أمر يدوي من الإدارة.
+   - يوقّع كل استجابة مزامنة، وكل استجابة فحص WAN، وكل أمر صادر رقمياً باستخدام **المفتاح الخاص (`Private Key` - `Ed25519`)**.
 2. **الطرف المحلي (`Perfumes_v2`):**
    - يتصل عند التفعيل الأول (ضغط زر التفعيل/المزامنة) لسحب إعدادات الاشتراك والباقة.
    - يتحقق دورياً من صلاحية الـ WAN عند قدوم طلبات خارجية عبر دومين Cloudflare Tunnel.
-   - يستعلم عن الأوامر المعلقة، ويتحقق من التوقيع عبر **المفتاح العام (`Public Key`)** المدمج محلياً، وينفذ الأوامر، ثم يرسل تأكيد الاستلام (`delivered`) ونتيجة التنفيذ (`executed` / `failed`).
+   - يستعلم عن الأوامر المعلقة/المستلمة، ويتحقق من التوقيع عبر **المفتاح العام (`Public Key`)** المدمج محلياً، ويحفظ الأمر وينفذه بشكل موثوق لا يقبل التكرار، ثم يرسل تأكيد الاستلام (`delivered`) ونتيجة التنفيذ (`executed` / `failed`).
    - يستمر في تشغيل عمليات البيع المحلية بصورة طبيعية إذا تعذر الوصول إلى السحابة مؤقتاً (`01-system-architecture.md`، `04-packages-and-subscriptions.md`).
 
 ---
 
 ## 2. المرجع السريع: السيناريوهات الثلاثة والأشكال النهائية للطلبات والردود
 
-> **اختصار للمطور:** يحدّد كل سيناريو أدناه صراحةً: **من المُرسِل**، **من المُستقبِل**، **من المستفيد من الرد وماذا يفعل به**، وشكل الطلب/الرد الصحيح، **وجميع حالات الخطأ والرفض** الخاصة بذلك السيناريو؛ بحيث يمكن بناء أي طرف مباشرة من هذا القسم.
+> **اختصار للمطور:** يحدّد كل سيناريو أدناه صراحةً: **من المُرسِل**، **من المُستقبِل**، **من المستفيد من الرد وماذا يفعل به**، وشكل الطلب/الرد الصحيح، **وجميع حالات الخطأ والرفض** الخاصة بذلك السيناريو.
 
 ### ترويسات المصادقة الموحدة (إلزامية في جميع طلبات `/api/local/*`)
 ```http
@@ -42,11 +41,11 @@ Content-Type: application/json
 - **متى يحدث:** عند تثبيت المنظومة المحلية + Cloudflare Tunnel وربط الدومين، ثم ضغط العميل على زر **التفعيل / سحب البيانات**.
 - **مُرسِل الطلب:** المنظومة المحلية (`Perfumes_v2`)
 - **مُستقبِل الطلب:** منظومة الاشتراكات السحابية (`POST /api/local/subscription/sync`)
-- **المستفيد من الرد وماذا يفعل به:** **المنظومة المحلية** تتحقق من `signature` و`serverTime`، ثم تحفظ إعدادات `lan` و`wan` و`status` و`expiresAt` و`nextCheckAt` محلياً. *(وتقوم السحابة أيضاً بربط `deviceId` إذا كان `unbound`.)*
+- **المستفيد من الرد وماذا يفعل به:** **المنظومة المحلية** تتحقق من `signature` و`serverTime`، ثم تحفظ `lan` و`wan` و`status` و`expiresAt` و`nextCheckAt` محلياً. *(وتقوم السحابة أيضاً بربط `deviceId` إذا كان `unbound`.)*
 
 #### 1أ. الطلب
 - **نقطة النهاية:** `POST /api/local/subscription/sync`
-- **جسم الطلب:** `{}` *(كائن فارغ؛ الهوية تُرسل في الترويسات)*
+- **جسم الطلب:** `{}`
 
 #### 1ب. الرد الصحيح (`200 OK`)
 ```json
@@ -54,6 +53,7 @@ Content-Type: application/json
   "status": "ok",
   "serverTime": "2026-12-16T13:00:00.000Z",
   "nextCheckAt": "2026-12-16T14:00:00.000Z",
+  "algorithm": "Ed25519",
   "keyId": "k1",
   "signature": "BASE64_ED25519_SIGNATURE...",
   "data": {
@@ -118,6 +118,7 @@ Content-Type: application/json
   "status": "ok",
   "serverTime": "2026-12-16T13:00:00.000Z",
   "nextCheckAt": "2026-12-16T14:00:00.000Z",
+  "algorithm": "Ed25519",
   "keyId": "k1",
   "signature": "BASE64_ED25519_SIGNATURE...",
   "data": {
@@ -142,6 +143,7 @@ Content-Type: application/json
   "status": "ok",
   "serverTime": "2026-12-16T13:00:00.000Z",
   "nextCheckAt": "2026-12-16T14:00:00.000Z",
+  "algorithm": "Ed25519",
   "keyId": "k1",
   "signature": "BASE64_ED25519_SIGNATURE...",
   "data": {
@@ -159,7 +161,7 @@ Content-Type: application/json
   }
 }
 ```
-*(جميع قيم `reason` الممكنة عند `allowed: false`: `WAN_DISABLED`، `SUBSCRIPTION_EXPIRED`، `SUBSCRIPTION_SUSPENDED`، `CLIENT_SUSPENDED`.)*
+*(قيم `reason` الممكنة عند `allowed: false`: `WAN_DISABLED`، `SUBSCRIPTION_EXPIRED`، `SUBSCRIPTION_SUSPENDED`، `CLIENT_SUSPENDED`.)*
 
 #### 2د. حالات الخطأ للسيناريو 2
 - `401 INVALID_CREDENTIALS`، `403 DEVICE_MISMATCH`، `400 VALIDATION_ERROR` (بنفس شكل JSON في 1ج).
@@ -168,14 +170,14 @@ Content-Type: application/json
 ---
 
 ### السيناريو 3: دورة الأوامر عن بُعد (مثال: تمديد الاشتراك من شهر 12 إلى شهر 5 للسنة الجديدة)
-- **متى يحدث:** يعدّل المسؤول الاشتراك في السحابة (مثلاً تمديد `expiresAt` من `2026-12-31` إلى `2027-05-31`، أو تعديل أجهزة `LAN`، أو تفعيل/إيقاف `WAN`، أو إرسال `kill_switch`). قد يكون الجهاز المحلي غير متصل وقت التعديل، فيبقى الأمر `pending` حتى يستعلم المحلي.
+- **متى يحدث:** يعدّل المسؤول الاشتراك أو العميل في السحابة (مثلاً تمديد `expiresAt` من `2026-12-31` إلى `2027-05-31`، أو تعديل أجهزة `LAN`، أو تفعيل/إيقاف `WAN`، أو إعادة تفعيل عميل موقوف، أو إرسال `kill_switch`).
 - **مُرسِل الأمر:** منظومة الاشتراكات السحابية (تنشئه في `remote_commands` وتسلّمه عند استعلام المحلي)
 - **مُستقبِل الأمر:** المنظومة المحلية (`Perfumes_v2`)
-- **المستفيد من الرد وماذا يفعل به:** **منظومة الاشتراكات السحابية** تستقبل تأكيد الاستلام (`delivered`) ونتيجة التنفيذ (`executed` أو `failed`) من المنظومة المحلية، وتحدّث حالة الأمر والتوقيتات في `remote_commands`، وتوثق النتيجة في `subscription_logs` لعرضها للمسؤول.
+- **المستفيد من الرد وماذا يفعل به:** **منظومة الاشتراكات السحابية** تستقبل تأكيد الاستلام (`delivered`) ونتيجة التنفيذ (`executed` / `failed`)، وتحدّث حالة الأمر وتوقيتاته في `remote_commands`، وتوثق في `subscription_logs`.
 
 #### 3أ. جلب الأوامر المعلقة (من السحابة ← إلى المحلي)
 - **نقطة النهاية:** `GET /api/local/commands/pending`
-- **الرد (`200 OK` — مثال تمديد الانتهاء من شهر 12 إلى شهر 5 + مثال `kill_switch`):**
+- **الرد (`200 OK`):**
 ```json
 {
   "status": "ok",
@@ -189,6 +191,7 @@ Content-Type: application/json
         "status": "pending",
         "createdAt": "2026-12-16T13:00:00.000Z",
         "serverTime": "2026-12-16T13:00:02.000Z",
+        "algorithm": "Ed25519",
         "keyId": "k1",
         "payload": {
           "subscriptionId": 10,
@@ -207,6 +210,7 @@ Content-Type: application/json
         "status": "pending",
         "createdAt": "2026-12-16T13:05:00.000Z",
         "serverTime": "2026-12-16T13:05:02.000Z",
+        "algorithm": "Ed25519",
         "keyId": "k1",
         "payload": {
           "subscriptionId": 10,
@@ -220,17 +224,12 @@ Content-Type: application/json
   }
 }
 ```
-*(عند عدم وجود أوامر معلقة، يُرجع `"commands": []`. وعند خطأ المصادقة يُرجع `401` أو `403`.)*
+*(تُرجع `"commands": []` عند عدم وجود أوامر. أخطاء المصادقة تُرجع `401` أو `403`.)*
 
 #### 3ب. تأكيد استلام الأمر (من المحلي ← إلى السحابة: `pending` → `delivered`)
 - **المُرسِل:** المنظومة المحلية | **المُستقبِل والمستفيد:** منظومة الاشتراكات السحابية
 - **نقطة النهاية:** `POST /api/local/commands/:commandId/delivered`
-- **جسم الطلب:**
-```json
-{
-  "receivedAt": "2026-12-16T13:00:03.000Z"
-}
-```
+- **جسم الطلب:** `{ "receivedAt": "2026-12-16T13:00:03.000Z" }`
 - **الرد (`200 OK`):**
 ```json
 {
@@ -271,7 +270,7 @@ Content-Type: application/json
   }
 }
 ```
-- **الرد الصحيح (`200 OK`):**
+- **الرد (`200 OK`):**
 ```json
 {
   "status": "ok",
@@ -283,145 +282,139 @@ Content-Type: application/json
   }
 }
 ```
-- **حالات الخطأ لـ 3ج:**
-  - `400 VALIDATION_ERROR`: قيمة `status` ليست `executed`/`failed`، أو تعارض `result.success` مع `status`، أو غياب `result.message` عند الفشل.
-  - `404 COMMAND_NOT_FOUND`: الأمر غير موجود أو يتبع اشتراكاً آخر.
-  - `409 COMMAND_ALREADY_FINALIZED`: إرسال حالة نهائية متعارضة لأمر أُغلق مسبقاً.
+- **أخطاء 3ج:** `400 VALIDATION_ERROR`، `404 COMMAND_NOT_FOUND`، `409 COMMAND_ALREADY_FINALIZED`.
 
 ---
 
-## 3. قواعد المصادقة وربط الجهاز
+## 3. المصادقة وربط الجهاز والتدوير الآمن لبيانات الاعتماد
 
 ### 3.1 ترويسات المصادقة
-يجب إرسال الترويسات التالية في كل طلب إلى `/api/local/*`:
+يجب أن يتضمن كل طلب إلى `/api/local/*` الترويسات: `X-Domain`، و`X-Activation-Code`، و`X-Device-Id` (ويُمنع تمريرها في `Query Strings`).
 
-| الترويسة | إلزامية | الوصف |
-| :--- | :---: | :--- |
-| `X-Domain` | نعم | الدومين المخصص للعميل (`subscriptions.domain`) |
-| `X-Activation-Code` | نعم | كود التفعيل المبني على معرّف الجهاز (`subscriptions.activation_code`) |
-| `X-Device-Id` | نعم | معرّف الجهاز/التركيب المحلي (`subscriptions.device_id`) |
-| `Content-Type` | عند `POST` | `application/json` |
-
-> **قاعدة أمان:** يُمنع تمرير `activationCode` أو `deviceId` في `Query Strings`.
-
-### 3.2 التحقق والربط على الخادم
-1. البحث عن `Subscription` عبر `domain` و`activationCode` معاً؛ عند عدم التطابق يُسجل الرفض في `subscription_logs` ويُرجع `401 Unauthorized` (`INVALID_CREDENTIALS`).
-2. عند تعليق العميل (`clients.status === 'suspended'`)، تستمر المصادقة لكي يعيد `wan-check` قيمة `allowed: false` (`CLIENT_SUSPENDED`) وتُسلَّم أوامر `kill_switch` / `sync_package`.
+### 3.2 قواعد التحقق والربط على الخادم
+1. البحث عن `Subscription` عبر `domain` و`activationCode` معاً؛ عند عدم التطابق يُسجل `api.local.auth_rejected` (`status: 'rejected'` مع تقنيع `activationCode` في `metadata`) ويُرجع `401 INVALID_CREDENTIALS`.
+2. عند `client.status === 'suspended'`، تستمر المصادقة لكي يعيد `wan-check` قيمة `allowed: false` (`CLIENT_SUSPENDED`) وتُسلَّم أوامر `kill_switch` / `sync_package`.
 3. فحص `deviceId`:
-   - إذا كان `null` (`unbound`): يُربط بأول طلب مصادق (`bindingStatus = 'bound'`) ويُسجل في `subscription_logs`.
-   - إذا طابق `X-Device-Id`: يُحدّث `lastVerifiedAt = now()`.
-   - إذا اختلف: يُرفض برمز `403 Forbidden` (`DEVICE_MISMATCH`) ويُسجل في `subscription_logs` دون إرجاع أي بيانات أو أوامر.
+   - `subscription.deviceId === null` (`unbound`): ربط `deviceId = X-Device-Id`، تعيين `bindingStatus = 'bound'`، وتسجيل `subscription.device_bound`.
+   - `subscription.deviceId === X-Device-Id`: تطابق صحيح؛ تحديث `lastVerifiedAt = now()`.
+   - `subscription.deviceId !== X-Device-Id`: رفض برمز `403 DEVICE_MISMATCH`، وتسجيل `api.local.device_mismatch` (`status: 'rejected'`)، وعدم إرجاع أي بيانات أو أوامر.
 
 ### 3.3 التدوير الآمن لبيانات الاعتماد (`domain` أو `activationCode`)
-- عند تغيير `domain` أو `activationCode` في السحابة، يجب إعادة `bindingStatus = 'unbound'` (وتفريغ `deviceId = null` عند تغيير `activationCode`) ليعاد الربط عند استخدام البيانات الجديدة محلياً.
+نظراً لأن جدول `subscriptions` يحتوي حالياً على عمود واحد لكل من `domain` و`activation_code` (`@unique`)، فإن استبدالهما يوقف صلاحية البيانات القديمة فوراً:
+- **السلوك وفق المخطط الحالي (إعادة التفعيل اليدوية):**
+  1. تعديل `domain` أو `activationCode` في السحابة يعيد `bindingStatus = 'unbound'` (ويُفرغ `deviceId = null` عند تغيير `activationCode`) ويسجل `subscription.credentials_rotated` في `subscription_logs`.
+  2. يُدخل الفني/المسؤول البيانات الجديدة في المنظومة المحلية ويضغط زر **التفعيل / المزامنة** (`POST /api/local/subscription/sync`) لإعادة ربط `deviceId` بسلاسة.
+- **التدوير التلقائي دون تدخل يدوي (محدودية موثقة في المخطط الحالي):**
+  - لا يدعم المخطط الحالي تدوير بيانات الاعتماد عن بُعد مع فترة سماح للبيانات القديمة؛ لأن `subscriptions` لا يحتوي على أعمدة `previous_domain` / `previous_activation_code` / `rotation_grace_until`. إذا لزم التدوير التلقائي مستقبلاً، يتطلب ذلك اعتماد migration مستقل لإضافتها.
 
 ---
 
-## 4. أنواع الأوامر ومسؤولياتها
+## 4. أنواع الأوامر، الترتيب، وإعادة تفعيل العميل
 
-### 4.1 `sync_package`
-يزامن **الصورة الكاملة** لإعدادات الاشتراك والخدمات (دون فروقات جزئية):
-- `lan.enabled` و`lan.maxDevices` (الأجهزة الإضافية دون `localhost`).
-- `wan.enabled` و`wan.checkIntervalMinutes`.
-- `status` (`'active' | 'expired' | 'suspended'`)، `startsAt`، `expiresAt` (`null` مسموح لـ LAN فقط).
+### 4.1 `sync_package` مقابل `kill_switch`
+- **`sync_package`:** يحمل **الصورة الكاملة** للإعدادات (`subscriptionId`، `clientId`، `status`، `startsAt`، `expiresAt`، `lan`، `wan`). تعطيل `lan.enabled` أو `wan.enabled` بشكل مستقل يتم عبر `sync_package`.
+- **`kill_switch`:** يعطّل **الاشتراك المحلي بالكامل** فوراً (عند تعليق العميل أو الاشتراك أو الإيقاف الطارئ).
 
-### 4.2 `kill_switch`
-يعطّل **الاشتراك المحلي بالكامل** فوراً (يُستخدم عند تعليق العميل أو الاشتراك)، ويختلف جذرياً عن إيقاف `lan.enabled` أو `wan.enabled` بشكل مستقل عبر `sync_package`.
+### 4.2 قواعد ترتيب الأوامر والتفاعل بينها
+1. **الترتيب التصاعدي الصارم:** يُرجع `GET /api/local/commands/pending` الأوامر مرتبة بـ `id ASC` (`commandId` متزايد)، ويجب على المنظومة المحلية معالجتها بهذا الترتيب نفسه.
+2. **تعدد أوامر `sync_package` المعلقة:**
+   - **إزالة التكرار في السحابة:** عند إنشاء أمر `sync_package` جديد مع وجود أمر `sync_package` سابق لنفس الاشتراك ما زال `pending` ولم يُرسل بعد (`sentAt === null`)، تحدّث السحابة `payload` الأمر غير المُرسل (أو تستبدله) لتفادي تكديس إعدادات قديمة.
+   - **الحماية الرتيبة محلياً:** تحفظ المنظومة المحلية `lastAppliedConfigCommandId`؛ وأي أمر `sync_package` يحمل `commandId < lastAppliedConfigCommandId` يُتجاهل (ويُؤكد كـ `executed`) حتى لا تطغى إعدادات قديمة على أحدث إعدادات.
+3. **التفاعل بين `sync_package` و`kill_switch`:**
+   - تُطبق الأوامر حسب ترتيب `commandId`: إذا كان `kill_switch` أحدث (`commandId` أكبر) يوقف الاشتراك المحلي، وإذا صدر بعده `sync_package` بحالة `active` (عند إعادة التفعيل) يعيد تشغيل الاشتراك بالإعدادات المعتمدة.
 
----
-
-## 5. التوقيع الرقمي ومنع إعادة التشغيل (Anti-Replay)
-
-### 5.1 التوقيع غير المتماثل (`Ed25519`)
-- **الخوارزمية:** `Ed25519` (توقيع Base64 بحجم 64 بايت).
-- **المفتاح الخاص:** حصري في بيئة السحابة خارج Git ولا يظهر في الردود أو السجلات.
-- **المفتاح العام:** مدمج في المنظومة المحلية مع `keyId` (مثل `"k1"`) لدعم تدوير المفاتيح.
-
-### 5.2 الصيغة القياسية الموقّعة (Canonical Signed Payloads)
-- **لاستجابات `POST /api/local/subscription/sync` و`POST /api/local/wan-check`:**
-```json
-{
-  "endpoint": "/api/local/wan-check",
-  "serverTime": "2026-12-16T13:00:00.000Z",
-  "nextCheckAt": "2026-12-16T14:00:00.000Z",
-  "data": { ... }
-}
-```
-- **لكل أمر داخل `GET /api/local/commands/pending`:**
-```json
-{
-  "commandId": 125,
-  "type": "sync_package",
-  "subscriptionId": 10,
-  "createdAt": "2026-12-16T13:00:00.000Z",
-  "serverTime": "2026-12-16T13:00:02.000Z",
-  "payload": { ... }
-}
-```
-- **قاعدة الرفض الإلزامية (`06-security-and-signatures.md`):** أي استجابة أو أمر يفشل التحقق من توقيعه يجب رفضه وتجاهله فوراً.
-
-### 5.3 وقت الخادم وحماية الساعة ومنع التكرار
-- تحتوي كل استجابة على `serverTime`؛ وتحفظ المنظومة المحلية `lastTrustedServerTime` لرفض أي `serverTime` أقدم من `lastTrustedServerTime - 60s` واكتشاف إرجاع ساعة الجهاز.
-- تعتمد الأوامر على `commandId` متزايد + انتقالات الحالة على الخادم + سجل `executedCommandIds` محلياً.
+### 4.3 إعادة تفعيل العميل والاشتراك
+- عند إعادة تفعيل عميل موقوف (`clients.status`: `'suspended' → 'active'`):
+  - إذا كان للعميل اشتراك وكانت `subscriptions.status === 'active'`، **يجب** أن تنشئ السحابة تلقائياً أمر `sync_package` بصورة الإعدادات النشطة الكاملة (`status: 'active'`، `lan`، `wan`، `startsAt`، `expiresAt`).
+  - إذا كانت `subscriptions.status` ما زالت `'suspended'` أو `'expired'`، فإعادة تفعيل العميل وحدها لا تفعّل الاشتراك (`sync_package` يعكس `subscriptions.status`).
+- عند إعادة تفعيل اشتراك موقوف (`subscriptions.status`: `'suspended' → 'active'`) لعميل نشط، تنشئ السحابة تلقائياً أمر `sync_package` بحالة `active`.
 
 ---
 
-## 6. دورة حياة الأمر والتكرارية وإعادة المحاولة
+## 5. مواصفة التوقيع الرقمي
 
-```
-               (poll)             (POST /delivered)            (POST /executed)
-[إنشاء] ──► pending ──────────────────────────────────► delivered ──────────────► executed
-               │                                           │
-               └────────────(تأكيد تنفيذ مباشر)────────────┴──────────────────────► failed
-```
+### 5.1 الخوارزمية وتغطية الحقول
+- **الخوارزمية:** `Ed25519` (توقيع بحجم 64 بايت بصيغة Base64).
+- **تغطية `algorithm` و`keyId`:** يتم تضمين كلٍ من `algorithm` (`"Ed25519"`) و`keyId` (مثل `"k1"`) **داخل الكائن القياسي الموقّع** لمنع هجمات تبديل الخوارزمية أو المفتاح.
 
-- **Idempotency:** تكرار `POST /delivered` يرجع `200 OK` دون تعديل؛ وتكرار `POST /executed` بنفس الحالة النهائية يرجع `200 OK`، بينما تضارب الحالة النهائية يرجع `409 Conflict` (`COMMAND_ALREADY_FINALIZED`).
-- **المهل وإعادة المحاولة:** مهلة الطلب `10s`؛ أخطاء الشبكة المؤقتة لا تحول الأمر إلى `failed`، وتعيد المنظومة المحاولة بتأخير تصاعدي دون إيقاف عمليات البيع المحلية.
+### 5.2 الصيغة القياسية الدقيقة للتسلسل (Canonical Serialization)
+1. **الترميز:** بايتات UTF-8 لنص JSON مضغوط (بدون مسافات أو أسطر إضافية).
+2. **ترتيب المفاتيح:** ترتيب مفاتيح كل كائن أبجدياً (`a`–`z` حسب ترتيب ASCII) على **جميع** المستويات المتداخلة، مع الحفاظ على ترتيب عناصر المصفوفات.
+3. **معالجة `null` و`undefined`:** الحقول ذات القيمة `null` تُكتب صراحةً (`"expiresAt":null`)، والحقول `undefined` تُحذف.
+4. **التواريخ:** صيغة UTC ISO-8601 بدقة الميلي ثانية (`YYYY-MM-DDTHH:mm:ss.sssZ`).
+5. **الأرقام:** أرقام JSON قياسية (بدون علامات تنصيص أو أصفار عشرية زائدة للأعداد الصحيحة).
 
----
+### 5.3 الردود الموقّعة وغير الموقّعة
+- **موقّعة من السحابة:**
+  - `POST /api/local/subscription/sync` (`200 OK`): توقيع `{ algorithm, data, endpoint: "/api/local/subscription/sync", keyId, nextCheckAt, serverTime }`.
+  - `POST /api/local/wan-check` (`200 OK` للسماح والرفض): توقيع `{ algorithm, data, endpoint: "/api/local/wan-check", keyId, nextCheckAt, serverTime }`.
+  - كل أمر في `GET /api/local/commands/pending`: توقيع `{ algorithm, commandId, createdAt, keyId, payload, serverTime, subscriptionId, type }`.
+- **غير موقّعة:** ردود `POST /delivered` و`POST /executed` وردود الأخطاء `4xx`/`5xx` (مؤمّنة عبر HTTPS والترويسات). يجب على المنظومة المحلية رفض وتجاهل أي `sync` أو `wan-check` أو أمر يفشل التحقق من توقيعه.
 
-## 7. مصفوفة ارتباط تعديلات الاشتراك بالأوامر
-
-| العملية في السحابة | هل تُنشئ أمراً؟ | نوع الأمر | ملاحظات |
-| :--- | :---: | :--- | :--- |
-| تعديل بيانات العميل (`name`، `phone`، `email`، `notes`) | **لا** | — | بيانات إدارية فقط |
-| تعليق العميل (`clients.status = 'suspended'`) | **نعم** | `kill_switch` | إيقاف الاشتراك المحلي |
-| إنشاء اشتراك (`POST /subscription`) | **اختياري** | `sync_package` | زر المزامنة الأولية (`السيناريو 1`) يسحب الإعدادات أيضاً |
-| تعديل `lanEnabled` أو `maxLanDevices` | **نعم** | `sync_package` | صورة إعدادات كاملة |
-| تعديل `wanEnabled` أو `checkIntervalMinutes` | **نعم** | `sync_package` | صورة إعدادات كاملة |
-| تعديل `expiresAt` أو `startsAt` | **نعم** | `sync_package` | صورة إعدادات كاملة |
-| تعليق الاشتراك (`status = 'suspended'`) | **نعم** | `kill_switch` | إيقاف الاشتراك المحلي بالكامل |
-| إعادة تفعيل الاشتراك (`status = 'active'`) | **نعم** | `sync_package` | استعادة الإعدادات النشطة الكاملة |
-| انتهاء الاشتراك (`status = 'expired'`) | **نعم** | `sync_package` | إرسال `status: 'expired'` |
-| تغيير `domain` أو `activationCode` | **لا** *(يعيد تصفير الربط)* | — | يُعيد `bindingStatus = 'unbound'` (و`deviceId = null` عند تغيير الكود) |
-| أمر إداري يدوي: مزامنة فورية / إيقاف | **نعم** | `sync_package` / `kill_switch` | يُوثق في `subscription_logs` |
+### 5.4 تدوير المفاتيح وحماية الساعة
+- **تدوير المفاتيح العامة/الخاصة:** تحتفظ المنظومة المحلية بخريطة `keyId -> publicKey` (مثل `k1`، `k2`)؛ عند التدوير تحوّل السحابة `keyId` إلى `k2` مع بقاء `k1` صالحاً على التركيبات القائمة حتى تحديثها.
+- **حماية الساعة وإعادة التشغيل:** تحفظ المنظومة المحلية `lastTrustedServerTime` وترفض أي استجابة بها `serverTime < lastTrustedServerTime - 60s`، وتكتشف إرجاع ساعة النظام إذا كان `localNow < lastTrustedServerTime`.
 
 ---
 
-## 8. أكواد الأخطاء القياسية
+## 6. موثوقية تنفيذ الأوامر والتخزين المحلي الدائم
+
+### 6.1 تسلسل التنفيذ الدقيق (المنظومة المحلية)
+1. **التحقق:** فحص `signature` و`serverTime` قبل أي تعديل محلي.
+2. **منع التكرار:** فحص السجل المحلي الدائم (`executed_commands` حسب `commandId`). إذا كان مسجلاً مسبقاً كـ `executed` أو `failed`، **تُمنع إعادة التنفيذ** ويُعاد إرسال `POST /delivered` (عند اللزوم) و`POST /executed` بالنتيجة المحفوظة.
+3. **الحفظ الدائم قبل التنفيذ:** حفظ `{ commandId, type, payload, localStatus: 'queued', syncedToCloud: false }` في التخزين المحلي الدائم.
+4. **تأكيد الاستلام:** إرسال `POST /api/local/commands/:commandId/delivered` (إذا فشل الطلب مؤقتاً، يظل الأمر محفوظاً محلياً للمتابعة).
+5. **التنفيذ الذري (Atomic):** داخل معاملة قاعدة بيانات محلية واحدة، يُطبَّق `sync_package` أو `kill_switch` مع تحديث `localStatus = 'executed'` (أو `'failed'`) و`result` و`lastAppliedConfigCommandId`.
+6. **تأكيد التنفيذ:** إرسال `POST /api/local/commands/:commandId/executed`؛ وعند استلام `200 OK` يُضبط `syncedToCloud = true`.
+
+### 6.2 التعافي من الأعطال والأوامر العالقة في `delivered`
+- **عطل قبل الخطوة 3:** يبقى الأمر `pending` في السحابة ويُجلب في الاستعلام التالي.
+- **عطل بعد الخطوة 3 وقبل 5:** عند بدء التشغيل تنفذ المنظومة المحلية جميع الأوامر ذات `localStatus === 'queued'`.
+- **عطل بعد الخطوة 5 وقبل 6:** عند بدء التشغيل تعيد المنظومة المحلية إرسال `POST /executed` لكل سجل `syncedToCloud === false`.
+- **الأوامر العالقة في `delivered` على السحابة:** يعيد `GET /api/local/commands/pending` الأوامر ذات `status IN ('pending', 'delivered')`، فتُعاد للعرض على المنظومة المحلية التي تلتقطها في الخطوة 2 دون إعادة تنفيذ وتعيد إرسال `POST /executed`.
+
+---
+
+## 7. الربط مع قاعدة البيانات (`remote_commands` و`subscription_logs`)
+
+### 7.1 قواعد تحديث التوقيتات في `remote_commands`
+| الحقل | متى يُعيَّن | قاعدة التحديث |
+| :--- | :--- | :--- |
+| `createdAt` | عند إنشاء الأمر | ثابت لا يتغير |
+| `sentAt` | عند أول استعلام `GET /pending` يُرجع هذا الأمر | يُعيَّن مرة واحدة (`sentAt ?? now()`) ولا يُستبدل |
+| `deliveredAt` | عند `POST /delivered` (`pending → delivered`) | يُعيَّن مرة واحدة (`deliveredAt ?? now()`)، ويُملأ أيضاً عند `POST /executed` المباشر من `pending` |
+| `executedAt` | عند `POST /executed` (`→ executed \| failed`) | يُعيَّن مرة واحدة عند الإغلاق النهائي |
+| `errorMessage` | عندما `status === 'failed'` | يحفظ `[errorCode] message` |
+
+### 7.2 قيم `eventType` وهيكل `metadata` في `subscription_logs`
+| `eventType` | `status` | `remoteCommandId` | هيكل `metadata` (JSON) |
+| :--- | :--- | :---: | :--- |
+| `api.local.sync` | `success` | `null` | `{ "domain", "deviceId", "bindingChanged": boolean }` |
+| `api.local.wan_check` | `success` \| `rejected` | `null` | `{ "allowed": boolean, "reason", "domain", "deviceId" }` |
+| `api.local.auth_rejected` | `rejected` | `null` | `{ "domain", "activationCodeMasked", "deviceId", "reason" }` |
+| `api.local.device_mismatch` | `rejected` | `null` | `{ "domain", "expectedDeviceId", "receivedDeviceId" }` |
+| `subscription.device_bound` | `success` | `null` | `{ "domain", "deviceId" }` |
+| `subscription.credentials_rotated` | `success` | `null` | `{ "oldDomain", "newDomain", "activationCodeChanged": boolean }` |
+| `command.created` | `success` | `id` | `{ "commandType", "trigger" }` |
+| `command.delivered` | `success` | `id` | `{ "receivedAt" }` |
+| `command.executed` | `success` | `id` | `{ "executedAt", "result": { "success": true, "message" } }` |
+| `command.failed` | `failed` | `id` | `{ "executedAt", "result": { "success": false, "errorCode", "message" } }` |
+
+**الخلاصة:** الجدولان الحاليان `remote_commands` و`subscription_logs` يدعمان دورة الحياة كاملة دون الحاجة لتعديل المخطط.
+
+---
+
+## 8. الاستعلام وإعادة المحاولة وأكواد الأخطاء
+
+- **حد الدفعة والترتيب:** يعيد `GET /api/local/commands/pending` حتى `20` أمراً (`status IN ('pending', 'delivered')`) مرتبة بـ `id ASC`؛ وإذا عاد `20` أمراً تستطيع المنظومة الاستعلام مجدداً فوراً.
+- **المهل والتأخير:** مهلة الطلب `10s`؛ أخطاء الشبكة و`5xx` تعيد المحاولة بتأخير تصاعدي (`15s`، `30s`، `60s` حتى `checkIntervalMinutes`) دون تحويل الأمر إلى `failed`.
+- **التعافي بعد إعادة التشغيل أو الانقطاع الطويل:** عند بدء التشغيل ترسل المنظومة أي تأكيدات `POST /executed` غير مزامنة، وتنفذ المعلق محلياً، وتستعلم فوراً من `POST /wan-check` / `GET /commands/pending`.
 
 | رمز HTTP | `errorCode` | السبب |
 | :---: | :--- | :--- |
-| `400` | `VALIDATION_ERROR` | جسم طلب غير صالح أو غياب `result.message` عند الفشل أو `commandId` غير صالح |
-| `401` | `INVALID_CREDENTIALS` | غياب أو عدم تطابق `X-Domain` / `X-Activation-Code` |
+| `400` | `VALIDATION_ERROR` | نقص الترويسات، جسم غير صالح، أو غياب `result.message` عند الفشل |
+| `401` | `INVALID_CREDENTIALS` | خطأ في `X-Domain` أو `X-Activation-Code` |
 | `403` | `DEVICE_MISMATCH` | `X-Device-Id` لا يطابق `subscriptions.device_id` المربوط |
 | `404` | `COMMAND_NOT_FOUND` | الأمر غير موجود أو يتبع اشتراكاً آخر |
-| `409` | `COMMAND_ALREADY_FINALIZED` | إرسال حالة نهائية متعارضة لأمر أُغلق مسبقاً |
-| `500` | `INTERNAL_SERVER_ERROR` | خطأ خادم غير متوقع |
-
----
-
-## 9. التوافق مع قاعدة البيانات الحالية
-
-الجدولان `remote_commands` و`subscription_logs` في [schema.prisma](file:///home/taqniya/Desktop/Cloud-Subscription/backend/prisma/schema.prisma) يدعمان السيناريوهات الثلاثة **دون أي تعديلات إلزامية على المخطط**؛ فقط كملاحظة اختيارية مستقبلية يمكن إضافة `resultMessage` على `remote_commands` إذا احتاجت واجهة الإدارة عرضه دون قراءة `subscription_logs`.
-
----
-
-## 10. متطلبات التنفيذ في المنظومة المحلية (`Perfumes_v2`)
-
-1. تضمين المفتاح العام `Ed25519` (`keyId`) في المنظومة المحلية.
-2. إرسال الترويسات `X-Domain` و`X-Activation-Code` و`X-Device-Id` فوق HTTPS في كل طلب `/api/local/*`.
-3. تنفيذ **السيناريو 1** (`POST /api/local/subscription/sync`) في زر التفعيل/المزامنة الأولية، والتحقق من `signature` وحفظ الإعدادات و`lastTrustedServerTime`.
-4. تنفيذ **السيناريو 2** (`POST /api/local/wan-check`) لطلبات الدومين الخارجية، وحفظ `validUntil` عند `allowed: true`، وسحب الأوامر فوراً إذا كان `pendingCommandsCount > 0`.
-5. تنفيذ **السيناريو 3** (`GET /api/local/commands/pending`، `POST .../delivered`، `POST .../executed`) مع `executedCommandIds` لمنع التكرار ومهلة `10s`.
-6. عدم إيقاف عمليات البيع المحلية أبداً عند تعذر الوصول إلى السحابة.
+| `409` | `COMMAND_ALREADY_FINALIZED` | حالة نهائية متعارضة لأمر مغلق مسبقاً |
+| `500` | `INTERNAL_SERVER_ERROR` | خطأ خادم غير متوقع (دون كشف تفاصيل القاعدة) |
