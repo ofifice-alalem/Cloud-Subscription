@@ -155,3 +155,35 @@ model SubscriptionLog {
   @@index([eventType, createdAt], map: "idx_logs_event_type_created")
   @@map("subscription_logs")
 }
+
+enum ActivationRequestStatus {
+  pending
+  code_issued
+  completed
+  expired
+  rejected
+}
+
+model ActivationRequest {
+  id                     Int                     @id @default(autoincrement()) @db.UnsignedInt
+  deviceId               String                  @map("device_id") @db.VarChar(191)
+  phone                  String                  @db.VarChar(50)
+  clientName             String?                 @map("client_name") @db.VarChar(191)
+  domain                 String?                 @db.VarChar(255)
+  pairingCode            String?                 @map("pairing_code") @db.VarChar(64)
+  expiresAt              DateTime?               @map("expires_at") @db.DateTime(3)
+  status                 ActivationRequestStatus @default(pending)
+  lanEnabled             Boolean                 @default(true) @map("lan_enabled")
+  maxLanDevices          Int                     @default(1) @map("max_lan_devices") @db.UnsignedInt
+  wanEnabled             Boolean                 @default(true) @map("wan_enabled")
+  checkIntervalMinutes   Int                     @default(15) @map("check_interval_minutes") @db.UnsignedInt
+  subscriptionExpiresAt  DateTime?               @map("subscription_expires_at") @db.DateTime(3)
+  clientId               Int?                    @map("client_id") @db.UnsignedInt
+  subscriptionId         Int?                    @map("subscription_id") @db.UnsignedInt
+  createdAt              DateTime                @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt              DateTime                @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([status, createdAt], map: "idx_activation_requests_status_created")
+  @@index([deviceId], map: "idx_activation_requests_device")
+  @@map("activation_requests")
+}

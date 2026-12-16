@@ -2,16 +2,16 @@ import * as React from 'react';
 import {
   Activity,
   CheckCircle2,
-  CreditCard,
+  Copy,
   Globe,
-  Layers,
+  KeyRound,
   MonitorSmartphone,
-  Palette,
   RefreshCw,
   Send,
   ShieldAlert,
   Terminal,
-  Users,
+  Wifi,
+  WifiOff,
   XCircle,
 } from 'lucide-react';
 import { ContentCard, InfoCard } from '@/components/cards';
@@ -29,6 +29,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Switch,
 } from '@/components/forms';
 import { AppLayout, PageHeader, type NavItem } from '@/components/layout';
 import { JsonViewer } from '@/components/simulator/JsonViewer';
@@ -42,9 +43,11 @@ import {
   getConfiguredPublicKeys,
   type SignatureVerificationResult,
 } from '@/lib/protocol-crypto';
+import { activationRequestsApi } from '@/services/activation-requests.api';
 import { clientsApi } from '@/services/clients.api';
 import { localProtocolApi } from '@/services/local-protocol.api';
 import { subscriptionsApi } from '@/services/subscriptions.api';
+import type { ActivationRequestStatus } from '@/types/activation-request';
 import type { Client } from '@/types/client';
 import type {
   CommunicationLogEntry,
@@ -114,6 +117,30 @@ export function LocalSimulatorPage() {
     deviceId: string;
     boundAt: string;
   } | null>(null);
+
+  // 3-Scenario Tabs + Online/Offline toggle for Commands tab
+  const [activeTab, setActiveTab] = React.useState<'onboarding' | 'wan' | 'commands'>('onboarding');
+  const [isLocalOnline, setIsLocalOnline] = React.useState(true);
+
+  // Tab 1 (New Customer Onboarding) state
+  const [onboardDeviceId, setOnboardDeviceId] = React.useState(
+    () => `POS-NEW-${Math.floor(1000 + Math.random() * 9000)}`
+  );
+  const [onboardPhone, setOnboardPhone] = React.useState('');
+  const [onboardName, setOnboardName] = React.useState('');
+  const [onboardReqId, setOnboardReqId] = React.useState<number | null>(null);
+  const [onboardStatus, setOnboardStatus] = React.useState<ActivationRequestStatus | null>(null);
+  const [onboardDomain, setOnboardDomain] = React.useState<string | null>(null);
+  const [onboardIssuedCode, setOnboardIssuedCode] = React.useState<string | null>(null);
+  const [onboardExpiresAt, setOnboardExpiresAt] = React.useState<string | null>(null);
+  const [onboardConfirmInput, setOnboardConfirmInput] = React.useState('');
+  const [onboardCompletedInfo, setOnboardCompletedInfo] = React.useState<{
+    clientId: number;
+    domain: string;
+    activationCode: string;
+    deviceId: string;
+  } | null>(null);
+  const [isOnboardBusy, setIsOnboardBusy] = React.useState(false);
 
   // Connection & protocol runtime state
   const [connectionState, setConnectionState] = React.useState<
@@ -245,6 +272,140 @@ export function LocalSimulatorPage() {
     if (!trimmed) return '—';
     return trimmed.slice(-4);
   }, [localDeviceId]);
+
+  const handleSimulateNewDevice = () => {
+    const suffix = Math.floor(1000 + Math.random() * 9000);
+    setLocalDeviceId(`POS-DEV-${suffix}`);
+    setManualActivationCode('');
+    if (activeTarget) {
+      localStorage.removeItem(`cloud_sub_sim_bound_${activeTarget.client.id}`);
+    }
+    setPersistedBinding(null);
+    setConnectionState('idle');
+    toast({
+      title: 'تمت محاكاة جهاز عميل جديد',
+      description: `نهاية رقم الجهاز الجديد هي ${suffix}. أدخل رمز التفعيل المؤقت الصادر من السحابة ثم اضغط مزامنة.`,
+    });
+  };
+
+  const handleSubmitOnboarding = async () => {
+    if (!onboardDeviceId.trim() || !onboardPhone.trim()) {
+      toast({
+        variant: 'destructive',
+        title: 'بيانات ناقصة',
+        description: 'يرجى إدخال رقم الهاتف ومعرّف الجهاز.',
+      });
+      return;
+    }
+
+    setIsOnboardBusy(true);
+    try {
+      const created = await activationRequestsApi.submitFromLocal({
+        deviceId: onboardDeviceId.trim(),
+        phone: onboardPhone.trim(),
+        clientName: onboardName.trim() || undefined,
+      });
+      setOnboardReqId(created.id);
+      setOnboardStatus(created.status);
+      setOnboardDomain(null);
+      setOnboardIssuedCode(null);
+      setOnboardExpiresAt(null);
+      setOnboardConfirmInput('');
+      setOnboardCompletedInfo(null);
+      appendLog({
+        kind: 'request',
+        title: `إرسال طلب ربط جديد (#${created.id})`,
+        detail: `الهاتف: ${created.phone} — نهاية الجهاز: ***${created.deviceLast4}`,
+      });
+      toast({
+        title: 'تم إرسال طلب الربط إلى السحابة',
+        description: `رقم الطلب #${created.id} — افتح صفحة «طلبات التفعيل» في السحابة لإصدار الرمز.`,
+      });
+    } catch (error) {
+      const message = error instanceof ApiError ? error.message : 'تعذر إرسال طلب الربط.';
+      toast({ variant: 'destructive', title: 'فشل إرسال الطلب', description: message });
+    } finally {
+      setIsOnboardBusy(false);
+    }
+  };
+
+  const handleCheckOnboardingStatus = async () => {
+    if (!onboardReqId || !onboardDeviceId.trim()) return;
+    setIsOnboardBusy(true);
+    try {
+      const res = await activationRequestsApi.getLocalStatus(
+        onboardReqId,
+        onboardDeviceId.trim()
+      );
+      setOnboardStatus(res.status);
+      setOnboardDomain(res.domain);
+      setOnboardIssuedCode(res.pairingCode);
+      setOnboardExpiresAt(res.expiresAt);
+      appendLog({
+        kind: 'response',
+        title: `تحديث حالة الطلب #${onboardReqId}: ${res.status}`,
+        detail: res.pairingCode
+          ? `تم إصدار الرمز المؤقت للدومين ${res.domain}`
+          : 'بانتظار إجراء المسؤول في السحابة',
+      });
+    } catch (error) {
+      const message = error instanceof ApiError ? error.message : 'تعذر جلب حالة الطلب.';
+      toast({ variant: 'destructive', title: 'تعذر التحديث', description: message });
+    } finally {
+      setIsOnboardBusy(false);
+    }
+  };
+
+  const handleConfirmOnboarding = async () => {
+    if (!onboardReqId || !onboardDeviceId.trim() || !onboardConfirmInput.trim()) return;
+    setIsOnboardBusy(true);
+    try {
+      const confirmed = await activationRequestsApi.confirmFromLocal(onboardReqId, {
+        deviceId: onboardDeviceId.trim(),
+        pairingCode: onboardConfirmInput.trim(),
+      });
+      setOnboardStatus('completed');
+      setOnboardCompletedInfo({
+        clientId: confirmed.clientId,
+        domain: confirmed.domain,
+        activationCode: confirmed.activationCode,
+        deviceId: confirmed.deviceId,
+      });
+      try {
+        localStorage.setItem(
+          `cloud_sub_sim_bound_${confirmed.clientId}`,
+          JSON.stringify({
+            domain: confirmed.domain,
+            deviceId: confirmed.deviceId,
+            boundAt: new Date().toISOString(),
+          })
+        );
+      } catch {
+        // Ignore storage errors
+      }
+      await loadTargets();
+      setSelectedClientId(String(confirmed.clientId));
+      appendLog({
+        kind: 'response',
+        title: `تم الربط النهائي وإضافة العميل (#${confirmed.clientId})`,
+        detail: `الدومين ${confirmed.domain} مربوط بالجهاز ${confirmed.deviceId}`,
+      });
+      toast({
+        title: 'تم الربط النهائي بنجاح',
+        description: 'تمت إضافة العميل والاشتراك في السحابة وحفظ الاعتماد الدائم في الجهاز.',
+      });
+    } catch (error) {
+      const message = error instanceof ApiError ? error.message : 'فشل تأكيد الربط.';
+      appendLog({
+        kind: 'error',
+        title: 'فشل تأكيد الربط النهائي',
+        detail: message,
+      });
+      toast({ variant: 'destructive', title: 'فشل تأكيد الربط', description: message });
+    } finally {
+      setIsOnboardBusy(false);
+    }
+  };
 
   const recordExchangeOutcome = (
     actionLabel: string,
@@ -575,16 +736,239 @@ export function LocalSimulatorPage() {
           </Alert>
         )}
 
-        {isLoadingTargets ? (
+        <div className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
+          <Button
+            type="button"
+            size="sm"
+            variant={activeTab === 'onboarding' ? 'default' : 'outline'}
+            onClick={() => setActiveTab('onboarding')}
+          >
+            <KeyRound className="h-4 w-4" />
+            <span>1. طلب التفعيل الأولي (عميل جديد)</span>
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={activeTab === 'wan' ? 'default' : 'outline'}
+            onClick={() => setActiveTab('wan')}
+          >
+            <Globe className="h-4 w-4" />
+            <span>2. التحقق الدوري (WAN Check)</span>
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={activeTab === 'commands' ? 'default' : 'outline'}
+            onClick={() => setActiveTab('commands')}
+          >
+            <Terminal className="h-4 w-4" />
+            <span>3. استقبال الأوامر (متصل / غير متصل)</span>
+          </Button>
+        </div>
+
+        {activeTab === 'onboarding' ? (
+          <div className="grid gap-5 lg:grid-cols-12">
+            <ContentCard
+              className="lg:col-span-6"
+              title="1. إرسال طلب ربط من جهاز عميل جديد"
+              description="يحاكي تثبيت المنظومة لدى عميل جديد غير مسجل بعد في منظومة الاشتراكات."
+              icon={<MonitorSmartphone className="h-4 w-4" />}
+            >
+              <div className="space-y-4">
+                <FormField id="onboard-phone" label="رقم هاتف العميل" required>
+                  <Input
+                    id="onboard-phone"
+                    dir="ltr"
+                    className="text-end"
+                    placeholder="0915555532"
+                    value={onboardPhone}
+                    onChange={(e) => setOnboardPhone(e.target.value)}
+                  />
+                </FormField>
+
+                <FormField id="onboard-name" label="اسم المحل / العميل (اختياري)">
+                  <Input
+                    id="onboard-name"
+                    placeholder="مثال: صيدلية الشفاء"
+                    value={onboardName}
+                    onChange={(e) => setOnboardName(e.target.value)}
+                  />
+                </FormField>
+
+                <FormField id="onboard-device" label="معرّف الجهاز التلقائي">
+                  <div className="flex items-center gap-2">
+                    <Input
+                      id="onboard-device"
+                      dir="ltr"
+                      className="flex-1 text-end font-mono text-xs"
+                      value={onboardDeviceId}
+                      onChange={(e) => setOnboardDeviceId(e.target.value)}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setOnboardDeviceId(`POS-NEW-${Math.floor(1000 + Math.random() * 9000)}`);
+                        setOnboardReqId(null);
+                        setOnboardStatus(null);
+                        setOnboardIssuedCode(null);
+                        setOnboardCompletedInfo(null);
+                      }}
+                    >
+                      جهاز جديد
+                    </Button>
+                  </div>
+                </FormField>
+
+                <div className="flex items-center justify-between rounded-md border border-border bg-muted/40 px-3 py-2 text-xs">
+                  <span className="text-muted-foreground">نهاية رقم الجهاز للتحقق الهاتفي:</span>
+                  <span dir="ltr" className="font-mono text-sm font-bold text-foreground">
+                    {onboardDeviceId.trim().slice(-4) || '—'}
+                  </span>
+                </div>
+
+                <Button
+                  type="button"
+                  onClick={() => void handleSubmitOnboarding()}
+                  disabled={isOnboardBusy || !onboardPhone.trim() || !onboardDeviceId.trim()}
+                >
+                  <Send className="h-4 w-4" />
+                  <span>طلب الربط / الاشتراك في الخدمة</span>
+                </Button>
+              </div>
+            </ContentCard>
+
+            <ContentCard
+              className="lg:col-span-6"
+              title="2. استلام الرمز المؤقت وتأكيد الربط النهائي"
+              description="بعد أن يتصل المسؤول بالعميل ويصدر الرمز من صفحة «طلبات التفعيل»، يظهر الرمز هنا للنسخ والتأكيد."
+              icon={<KeyRound className="h-4 w-4" />}
+              actions={
+                onboardReqId ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void handleCheckOnboardingStatus()}
+                    disabled={isOnboardBusy}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    <span>التحقق من حالة الطلب #{onboardReqId}</span>
+                  </Button>
+                ) : null
+              }
+            >
+              {!onboardReqId ? (
+                <EmptyState
+                  title="لم يُرسل طلب ربط بعد"
+                  description="أدخل رقم الهاتف واضغط «طلب الربط» على اليمين لإرسال الطلب إلى صفحة «طلبات التفعيل» في السحابة."
+                />
+              ) : (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-3 text-sm">
+                    <span>حالة الطلب #{onboardReqId}:</span>
+                    <StatusBadge
+                      status={
+                        onboardStatus === 'completed'
+                          ? 'active'
+                          : onboardStatus === 'code_issued'
+                            ? 'info'
+                            : onboardStatus === 'expired' || onboardStatus === 'rejected'
+                              ? 'error'
+                              : 'pending'
+                      }
+                      label={
+                        onboardStatus === 'completed'
+                          ? 'مكتمل — تم إنشاء العميل والاشتراك'
+                          : onboardStatus === 'code_issued'
+                            ? 'تم إصدار الرمز المؤقت'
+                            : onboardStatus === 'expired'
+                              ? 'انتهت صلاحية الرمز'
+                              : onboardStatus === 'rejected'
+                                ? 'مرفوض'
+                                : 'بانتظار مراجعة السحابة'
+                      }
+                    />
+                  </div>
+
+                  {onboardIssuedCode && onboardStatus === 'code_issued' ? (
+                    <div className="space-y-3 rounded-lg border border-primary/30 bg-primary/5 p-3">
+                      <p className="text-xs font-medium text-foreground">
+                        الرمز المؤقت الصادر من السحابة (الدومين: <span dir="ltr">{onboardDomain}</span>):
+                      </p>
+                      <div className="flex items-center justify-between gap-2 rounded border border-border bg-background px-3 py-2">
+                        <span dir="ltr" className="font-mono text-sm font-bold text-foreground">
+                          {onboardIssuedCode}
+                        </span>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                              void navigator.clipboard.writeText(onboardIssuedCode);
+                            }
+                            toast({ title: 'تم نسخ الرمز', description: 'الصقه في الحقل بالأسفل للتأكيد.' });
+                          }}
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                          <span>نسخ</span>
+                        </Button>
+                      </div>
+                      {onboardExpiresAt ? (
+                        <p className="text-[11px] text-muted-foreground">
+                          ينتهي في: {formatDateTime(onboardExpiresAt)}
+                        </p>
+                      ) : null}
+
+                      <FormField id="onboard-confirm-code" label="الصق الرمز هنا لتأكيد الربط">
+                        <Input
+                          id="onboard-confirm-code"
+                          dir="ltr"
+                          className="text-end font-mono text-xs"
+                          placeholder="PAIR-XXXX-XXXX"
+                          value={onboardConfirmInput}
+                          onChange={(e) => setOnboardConfirmInput(e.target.value)}
+                        />
+                      </FormField>
+
+                      <Button
+                        type="button"
+                        onClick={() => void handleConfirmOnboarding()}
+                        disabled={isOnboardBusy || !onboardConfirmInput.trim()}
+                      >
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>تأكيد الربط النهائي وإضافة العميل</span>
+                      </Button>
+                    </div>
+                  ) : null}
+
+                  {onboardCompletedInfo ? (
+                    <Alert>
+                      <CheckCircle2 className="h-4 w-4" />
+                      <AlertTitle>تم إنشاء العميل والاشتراك بنجاح</AlertTitle>
+                      <AlertDescription>
+                        تمت إضافة العميل (#{onboardCompletedInfo.clientId}) وربط الدومين{' '}
+                        <span dir="ltr" className="font-mono">{onboardCompletedInfo.domain}</span>{' '}
+                        بالجهاز وحفظ الاعتماد الدائم محلياً. يمكنك الآن الانتقال لتبويب «التحقق الدوري» أو «استقبال الأوامر».
+                      </AlertDescription>
+                    </Alert>
+                  ) : null}
+                </div>
+              )}
+            </ContentCard>
+          </div>
+        ) : isLoadingTargets ? (
           <LoadingState variant="skeleton" rows={5} />
         ) : targets.length === 0 ? (
           <EmptyState
             title="لا توجد اشتراكات متاحة للمحاكاة"
-            description="أنشئ عميلاً واشتراكاً فعلياً أولاً من صفحات الإدارة لاختبار التواصل من خلاله."
+            description="أرسل طلب تفعيل من التبويب الأول أو أنشئ عميلاً واشتراكاً فعلياً من صفحات الإدارة أولاً."
             icon={<MonitorSmartphone className="h-5 w-5" />}
             action={
-              <Button asChild>
-                <a href="/subscriptions/new">إنشاء اشتراك جديد</a>
+              <Button type="button" onClick={() => setActiveTab('onboarding')}>
+                الانتقال إلى طلب التفعيل الأولي
               </Button>
             }
           />
@@ -619,13 +1003,24 @@ export function LocalSimulatorPage() {
                     label="معرّف الجهاز المحلي (X-Device-Id)"
                     description="يمكنك تغييره لاختبار ربط الجهاز أو حالة عدم التطابق (403)."
                   >
-                    <Input
-                      id="sim-device-id"
-                      dir="ltr"
-                      className="text-end font-mono text-xs"
-                      value={localDeviceId}
-                      onChange={(e) => setLocalDeviceId(e.target.value)}
-                    />
+                    <div className="flex items-center gap-2">
+                      <Input
+                        id="sim-device-id"
+                        dir="ltr"
+                        className="flex-1 text-end font-mono text-xs"
+                        value={localDeviceId}
+                        onChange={(e) => setLocalDeviceId(e.target.value)}
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleSimulateNewDevice}
+                        disabled={isSending}
+                      >
+                        جهاز جديد
+                      </Button>
+                    </div>
                   </FormField>
 
                   <FormField
@@ -728,40 +1123,79 @@ export function LocalSimulatorPage() {
 
             {/* Section B: Cloud Communication */}
             <ContentCard
-              title="ب. التواصل مع السحابة (Cloud Communication)"
-              description="إرسال الطلبات الفعلية وفق المسارات والترويسات المعتمدة في البروتوكول."
+              title={
+                activeTab === 'wan'
+                  ? 'ب. التحقق الدوري من صلاحية WAN'
+                  : 'ب. استقبال الأوامر المرسلة من السحابة'
+              }
+              description={
+                activeTab === 'wan'
+                  ? 'يتحقق الجهاز من السحابة عند طلب العميل للخدمة دون أي تدخل من المسؤول.'
+                  : 'تحكّم في اتصال الجهاز بالإنترنت (متصل / غير متصل) لمراقبة وصول الأوامر في صفحة /remote-commands.'
+              }
               icon={<Globe className="h-4 w-4" />}
               actions={
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    size="sm"
-                    onClick={() => void runSync()}
-                    disabled={isSending || !localDeviceId.trim()}
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" />
-                    <span>مزامنة الاشتراك (Sync)</span>
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => void runWanCheck()}
-                    disabled={isSending || !localDeviceId.trim()}
-                  >
-                    <Globe className="h-3.5 w-3.5" />
-                    <span>فحص WAN</span>
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => void runPollPending()}
-                    disabled={isSending || !localDeviceId.trim()}
-                  >
-                    <Send className="h-3.5 w-3.5" />
-                    <span>جلب الأوامر المعلقة</span>
-                  </Button>
+                <div className="flex flex-wrap items-center gap-3">
+                  {activeTab === 'commands' ? (
+                    <div className="flex items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-1.5">
+                      {isLocalOnline ? (
+                        <Wifi className="h-4 w-4 text-primary" />
+                      ) : (
+                        <WifiOff className="h-4 w-4 text-destructive" />
+                      )}
+                      <span className="text-xs font-medium">
+                        {isLocalOnline ? 'الجهاز متصل بالإنترنت' : 'الجهاز غير متصل بالإنترنت'}
+                      </span>
+                      <Switch
+                        checked={isLocalOnline}
+                        onCheckedChange={setIsLocalOnline}
+                        aria-label="تبديل حالة اتصال الجهاز بالإنترنت"
+                      />
+                    </div>
+                  ) : null}
+
+                  {activeTab === 'wan' ? (
+                    <Button
+                      size="sm"
+                      onClick={() => void runWanCheck()}
+                      disabled={isSending || !localDeviceId.trim()}
+                    >
+                      <Globe className="h-3.5 w-3.5" />
+                      <span>إرسال فحص WAN الآن</span>
+                    </Button>
+                  ) : (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void runSync()}
+                        disabled={isSending || !localDeviceId.trim() || !isLocalOnline}
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" />
+                        <span>مزامنة الاشتراك</span>
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() => void runPollPending()}
+                        disabled={isSending || !localDeviceId.trim() || !isLocalOnline}
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                        <span>جلب الأوامر المعلقة (Poll)</span>
+                      </Button>
+                    </>
+                  )}
                 </div>
               }
             >
+              {activeTab === 'commands' && !isLocalOnline ? (
+                <Alert variant="warning" className="mb-4">
+                  <WifiOff className="h-4 w-4" />
+                  <AlertTitle>الجهاز المحلي غير متصل بالإنترنت حالياً</AlertTitle>
+                  <AlertDescription>
+                    لن يتمكن الجهاز من سحب الأوامر الجديدة؛ أي تعديل تقوم به الآن في السحابة سيبقى في صفحة الأوامر (/remote-commands) بحالة pending حتى تعيد الاتصال هنا.
+                  </AlertDescription>
+                </Alert>
+              ) : null}
               {!lastExchange ? (
                 <EmptyState
                   title="لم يُرسل أي طلب بعد"
@@ -786,7 +1220,8 @@ export function LocalSimulatorPage() {
               )}
             </ContentCard>
 
-            {/* Sections C & D: Command Reception & Execution Simulation */}
+            {/* Sections C & D: Command Reception & Execution Simulation (Commands tab only) */}
+            {activeTab === 'commands' ? (
             <div className="grid gap-5 lg:grid-cols-12">
               <ContentCard
                 className="lg:col-span-7"
@@ -957,6 +1392,7 @@ export function LocalSimulatorPage() {
                 )}
               </ContentCard>
             </div>
+            ) : null}
 
             {/* Section E: Communication Log */}
             <ContentCard

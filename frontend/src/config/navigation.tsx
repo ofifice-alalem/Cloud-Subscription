@@ -1,6 +1,7 @@
 import {
   Cpu,
   CreditCard,
+  KeyRound,
   Layers,
   LayoutGrid,
   Palette,
@@ -18,6 +19,7 @@ export const APP_NAV_ITEMS: NavItem[] = [
     children: [
       { id: 'clients', label: 'العملاء', icon: <Users className="h-4 w-4" /> },
       { id: 'subscriptions', label: 'الاشتراكات', icon: <CreditCard className="h-4 w-4" /> },
+      { id: 'activation-requests', label: 'طلبات التفعيل', icon: <KeyRound className="h-4 w-4" /> },
       { id: 'remote-commands', label: 'الأوامر عن بُعد', icon: <Terminal className="h-4 w-4" /> },
     ],
   },
@@ -43,6 +45,7 @@ export const APP_NAV_ITEMS: NavItem[] = [
 export const APP_ROUTE_BY_NAV_ID: Record<string, string> = {
   clients: '/clients',
   subscriptions: '/subscriptions',
+  'activation-requests': '/activation-requests',
   'remote-commands': '/remote-commands',
   'local-simulator': '/local-simulator',
   components: '/components',
