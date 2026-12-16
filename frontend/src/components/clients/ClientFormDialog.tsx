@@ -1,3 +1,4 @@
+import * as React from 'react';
 import {
   Dialog,
   DialogContent,
@@ -25,15 +26,19 @@ export function ClientFormDialog({
 }: ClientFormDialogProps) {
   const isEdit = Boolean(client);
 
-  const initialValues: Partial<ClientFormValues> | undefined = client
-    ? {
-        name: client.name,
-        phone: client.phone ?? '',
-        email: client.email ?? '',
-        status: client.status,
-        notes: client.notes ?? '',
-      }
-    : undefined;
+  const initialValues = React.useMemo<Partial<ClientFormValues> | undefined>(
+    () =>
+      client
+        ? {
+            name: client.name,
+            phone: client.phone ?? '',
+            email: client.email ?? '',
+            status: client.status,
+            notes: client.notes ?? '',
+          }
+        : undefined,
+    [client]
+  );
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

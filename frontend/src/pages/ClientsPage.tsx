@@ -58,13 +58,15 @@ const routeByNavId: Record<string, string> = {
   themes: '/themes',
 };
 
+const EMPTY_CLIENTS: Client[] = [];
+
 const clientStatusConfig: Record<ClientStatus, { status: StatusType; label: string }> = {
   active: { status: 'active', label: 'نشط' },
   suspended: { status: 'error', label: 'موقوف' },
 };
 
 export function ClientsPage({
-  initialClients = [],
+  initialClients = EMPTY_CLIENTS,
   isLoading = false,
   onSaveClient,
 }: ClientsPageProps) {
