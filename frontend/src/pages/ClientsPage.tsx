@@ -26,33 +26,7 @@ import { useToast } from '@/hooks/use-toast';
 import { ApiError } from '@/lib/api';
 import { clientsApi } from '@/services/clients.api';
 import type { Client, ClientFormValues, ClientStatus } from '@/types/client';
-
-const navItems: NavItem[] = [
-  {
-    id: 'clients',
-    label: 'العملاء',
-    section: 'الإدارة',
-    icon: <Users className="h-4 w-4" />,
-  },
-  {
-    id: 'components',
-    label: 'معرض المكونات',
-    section: 'النظام',
-    icon: <Layers className="h-4 w-4" />,
-  },
-  {
-    id: 'themes',
-    label: 'الثيمات والألوان',
-    section: 'النظام',
-    icon: <Palette className="h-4 w-4" />,
-  },
-];
-
-const routeByNavId: Record<string, string> = {
-  clients: '/clients',
-  components: '/components',
-  themes: '/themes',
-};
+import { APP_NAV_ITEMS, navigateByNavId } from '@/config/navigation';
 
 const clientStatusConfig: Record<ClientStatus, { status: StatusType; label: string }> = {
   active: { status: 'active', label: 'نشط' },
@@ -114,13 +88,6 @@ export function ClientsPage() {
       );
     });
   }, [clients, searchQuery, statusFilter]);
-
-  const handleSelectNav = (id: string) => {
-    const target = routeByNavId[id];
-    if (target && typeof window !== 'undefined' && window.location.pathname !== target) {
-      window.location.assign(target);
-    }
-  };
 
   const resetFormErrors = () => {
     setServerErrors(undefined);
@@ -270,9 +237,9 @@ export function ClientsPage() {
 
   return (
     <AppLayout
-      navItems={navItems}
+      navItems={APP_NAV_ITEMS}
       activeNavId="clients"
-      onSelectNav={handleSelectNav}
+      onSelectNav={navigateByNavId}
       brandTitle="إدارة الاشتراكات السحابية"
     >
       <div className="space-y-6">

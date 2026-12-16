@@ -47,53 +47,7 @@ import type {
 
 const PAGE_SIZE = 10;
 
-const navItems: NavItem[] = [
-  {
-    id: 'clients',
-    label: 'العملاء',
-    section: 'الإدارة',
-    icon: <Users className="h-4 w-4" />,
-  },
-  {
-    id: 'subscriptions',
-    label: 'الاشتراكات',
-    section: 'الإدارة',
-    icon: <CreditCard className="h-4 w-4" />,
-  },
-  {
-    id: 'remote-commands',
-    label: 'الأوامر عن بُعد',
-    section: 'الإدارة',
-    icon: <Terminal className="h-4 w-4" />,
-  },
-  {
-    id: 'local-simulator',
-    label: 'محاكي المنظومة المحلية',
-    section: 'التطوير',
-    icon: <Terminal className="h-4 w-4" />,
-  },
-  {
-    id: 'components',
-    label: 'معرض المكونات',
-    section: 'النظام',
-    icon: <Layers className="h-4 w-4" />,
-  },
-  {
-    id: 'themes',
-    label: 'الثيمات والألوان',
-    section: 'النظام',
-    icon: <Palette className="h-4 w-4" />,
-  },
-];
-
-const routeByNavId: Record<string, string> = {
-  clients: '/clients',
-  subscriptions: '/subscriptions',
-  'remote-commands': '/remote-commands',
-  'local-simulator': '/local-simulator',
-  components: '/components',
-  themes: '/themes',
-};
+import { APP_NAV_ITEMS, navigateByNavId } from '@/config/navigation';
 
 const commandStatusConfig: Record<
   RemoteCommandStatus,
@@ -231,15 +185,10 @@ export function RemoteCommandsPage() {
 
   return (
     <AppLayout
-      navItems={navItems}
+      navItems={APP_NAV_ITEMS}
       activeNavId="remote-commands"
       brandTitle="إدارة الاشتراكات السحابية"
-      onSelectNav={(id) => {
-        const href = routeByNavId[id];
-        if (href && typeof window !== 'undefined' && window.location.pathname !== href) {
-          window.location.assign(href);
-        }
-      }}
+      onSelectNav={navigateByNavId}
     >
       <div className="space-y-6">
         <PageHeader

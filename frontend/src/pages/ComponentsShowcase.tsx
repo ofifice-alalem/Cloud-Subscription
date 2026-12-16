@@ -84,30 +84,7 @@ const sampleRows: SampleRecord[] = [
   { id: 'NODE-04', name: 'وحدة الأرشفة الباردة', region: 'المنطقة الجنوبية', updatedAt: 'أمس', status: 'inactive' },
 ];
 
-const navItems: NavItem[] = [
-  { id: 'overview', label: 'نظرة عامة', icon: <LayoutGrid className="h-4 w-4" /> },
-  {
-    id: 'ui-group',
-    label: 'مكونات الواجهة',
-    icon: <Layers className="h-4 w-4" />,
-    children: [
-      { id: 'cards', label: 'البطاقات والرسوم', icon: <CreditCard className="h-4 w-4" /> },
-      { id: 'buttons', label: 'الأزرار والتنبيهات', icon: <SlidersHorizontal className="h-4 w-4" /> },
-      { id: 'tables', label: 'الجداول والحالات', icon: <Database className="h-4 w-4" /> },
-      { id: 'forms', label: 'النماذج والنوافذ', icon: <FileText className="h-4 w-4" /> },
-    ],
-  },
-  {
-    id: 'system-group',
-    label: 'النظام والمظهر',
-    icon: <Settings className="h-4 w-4" />,
-    children: [
-      { id: 'security', label: 'الأمان والصلاحيات', icon: <ShieldCheck className="h-4 w-4" /> },
-      { id: 'themes', label: 'الثيمات والألوان', icon: <Palette className="h-4 w-4" /> },
-      { id: 'settings', label: 'إعدادات النظام', icon: <Settings className="h-4 w-4" /> },
-    ],
-  },
-];
+import { APP_NAV_ITEMS, navigateByNavId } from '@/config/navigation';
 
 const sampleNotifications: NotificationItem[] = [
   { id: '1', title: 'تم تحديث نظام التصميم بنجاح', time: 'منذ دقيقتين', unread: true },
@@ -203,25 +180,13 @@ export function ComponentsShowcase() {
 
   return (
     <AppLayout
-      navItems={navItems}
-      activeNavId={activeNav}
-      onSelectNav={(id) => {
-        if (id === 'themes') {
-          window.location.href = '/themes';
-          return;
-        }
-        setActiveNav(id);
-        const target = document.getElementById(id);
-        if (target) {
-          target.scrollIntoView({ behavior: 'smooth' });
-        } else {
-          toast({ title: `تم تحديد القسم: ${id}`, variant: 'info' });
-        }
-      }}
+      navItems={APP_NAV_ITEMS}
+      activeNavId="components"
+      onSelectNav={navigateByNavId}
       notifications={sampleNotifications}
       onNotificationClick={() => toast({ title: 'تم فتح الإشعار', variant: 'info' })}
       onProfileAction={(action) => toast({ title: `تم اختيار: ${action}`, variant: 'default' })}
-      brandTitle="معرض مكونات نظام التصميم"
+      brandTitle="إدارة الاشتراكات السحابية"
     >
       <PageHeader
         title="مكتبة مكونات الواجهة"

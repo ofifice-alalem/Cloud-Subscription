@@ -31,24 +31,7 @@ export interface SubscriptionDetailsPageProps {
   clientId: number;
 }
 
-const navItems: NavItem[] = [
-  { id: 'clients', label: 'العملاء', section: 'الإدارة', icon: <Users className="h-4 w-4" /> },
-  {
-    id: 'subscriptions',
-    label: 'الاشتراكات',
-    section: 'الإدارة',
-    icon: <CreditCard className="h-4 w-4" />,
-  },
-  { id: 'components', label: 'معرض المكونات', section: 'النظام', icon: <Layers className="h-4 w-4" /> },
-  { id: 'themes', label: 'الثيمات والألوان', section: 'النظام', icon: <Palette className="h-4 w-4" /> },
-];
-
-const routeByNavId: Record<string, string> = {
-  clients: '/clients',
-  subscriptions: '/subscriptions',
-  components: '/components',
-  themes: '/themes',
-};
+import { APP_NAV_ITEMS, navigateByNavId } from '@/config/navigation';
 
 const subscriptionStatusMap: Record<SubscriptionStatus, { status: StatusType; label: string }> = {
   active: { status: 'active', label: 'نشط' },
@@ -113,13 +96,6 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
     void fetchDetails();
   }, [fetchDetails]);
 
-  const handleSelectNav = (id: string) => {
-    const target = routeByNavId[id];
-    if (target && typeof window !== 'undefined' && window.location.pathname !== target) {
-      window.location.assign(target);
-    }
-  };
-
   const handleEditSubmit = async (values: SubscriptionFormValues) => {
     if (!subscription) return;
     setIsSubmitting(true);
@@ -177,9 +153,9 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
 
   return (
     <AppLayout
-      navItems={navItems}
+      navItems={APP_NAV_ITEMS}
       activeNavId="subscriptions"
-      onSelectNav={handleSelectNav}
+      onSelectNav={navigateByNavId}
       brandTitle="إدارة الاشتراكات السحابية"
     >
       <div className="space-y-6">

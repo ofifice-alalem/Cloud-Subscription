@@ -17,10 +17,7 @@ import { useTheme, type VisualTheme } from '@/hooks/use-theme';
 import { ACCENT_PRESETS, DEFAULT_ACCENT, generateAccentPalette } from '@/lib/theme-colors';
 import { cn } from '@/lib/utils';
 
-const themeNavItems: NavItem[] = [
-  { id: 'themes', section: 'المظهر', label: 'الثيمات والألوان', icon: <Palette className="h-4 w-4" /> },
-  { id: 'components', section: 'المكتبة', label: 'معرض المكونات', icon: <LayoutGrid className="h-4 w-4" /> },
-];
+import { APP_NAV_ITEMS, navigateByNavId } from '@/config/navigation';
 
 const visualThemes: {
   id: VisualTheme;
@@ -65,10 +62,10 @@ export function ThemesPage() {
 
   return (
     <AppLayout
-      navItems={themeNavItems}
+      navItems={APP_NAV_ITEMS}
       activeNavId="themes"
-      onSelectNav={handleNav}
-      brandTitle="إعدادات المظهر والثيمات"
+      onSelectNav={navigateByNavId}
+      brandTitle="إدارة الاشتراكات السحابية"
     >
       <PageHeader
         title="تخصيص المظهر واللون المميز"
