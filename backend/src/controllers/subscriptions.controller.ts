@@ -1,0 +1,222 @@
+import { Package, Prisma, Subscription } from '@prisma/client';
+import { Request, Response } from 'express';
+import { prisma } from '../config/database';
+import { parseClientId } from '../validators/client.validator';
+import {
+  validateCreateSubscriptionInput,
+  validateUpdateSubscriptionInput,
+} from '../validators/subscription.validator';
+
+type SubscriptionWithPackage = Subscription & { package: Package };
+
+function formatSubscriptionResponse(record: SubscriptionWithPackage) {
+  return {
+    id: record.id,
+    clientId: record.clientId,
+    packageId: record.packageId,
+    packageName: record.package.name,
+    domain: record.domain,
+    activationCode: record.activationCode,
+    deviceId: record.deviceId,
+    bindingStatus: record.bindingStatus,
+    status: record.status,
+    startsAt: record.startsAt,
+    expiresAt: record.expiresAt,
+    lastVerifiedAt: record.lastVerifiedAt,
+    lanEnabled: record.package.lanEnabled,
+    maxLanDevices: record.package.maxLanDevices,
+    wanEnabled: record.package.wanEnabled,
+    checkIntervalMinutes: record.package.checkIntervalMinutes,
+    isActive: record.package.isActive,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+  };
+}
+
+class HttpError extends Error {
+  readonly statusCode: number;
+  readonly errors?: Record<string, string>;
+
+  constructor(statusCode: number, message: string, errors?: Record<string, string>) {
+    super(message);
+    this.statusCode = statusCode;
+    this.errors = errors;
+  }
+}
+
+function handleControllerError(res: Response, error: unknown): void {
+  if (error instanceof HttpError) {
+    res.status(error.statusCode).json({
+      status: 'error',
+      message: error.message,
+      ...(error.errors ? { errors: error.errors } : {}),
+    });
+    return;
+  }
+
+  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+    res.status(409).json({
+      status: 'error',
+      message: 'A subscription with the same domain, activationCode, or deviceId already exists',
+    });
+    return;
+  }
+
+  const message = error instanceof Error ? error.message : 'Unknown error';
+  console.error(`[SubscriptionsController] ${message}`);
+  res.status(500).json({
+    status: 'error',
+    message: 'Internal server error',
+  });
+}
+
+export async function getClientSubscription(req: Request, res: Response): Promise<void> {
+  const clientId = parseClientId(req.params.id);
+  if (clientId === null) {
+    res.status(400).json({ status: 'error', message: 'Invalid client ID' });
+    return;
+  }
+
+  try {
+    const client = await prisma.client.findUnique({ where: { id: clientId } });
+    if (!client) {
+      throw new HttpError(404, 'Client not found');
+    }
+
+    const subscription = await prisma.subscription.findFirst({
+      where: { clientId },
+      include: { package: true },
+    });
+
+    if (!subscription) {
+      throw new HttpError(404, 'Subscription not found');
+    }
+
+    res.status(200).json({
+      status: 'ok',
+      data: formatSubscriptionResponse(subscription),
+    });
+  } catch (error) {
+    handleControllerError(res, error);
+  }
+}
+
+export async function createClientSubscription(req: Request, res: Response): Promise<void> {
+  const clientId = parseClientId(req.params.id);
+  if (clientId === null) {
+    res.status(400).json({ status: 'error', message: 'Invalid client ID' });
+    return;
+  }
+
+  const validation = validateCreateSubscriptionInput(req.body);
+  if (!validation.valid) {
+    res.status(400).json({
+      status: 'error',
+      message: validation.message,
+      errors: validation.errors,
+    });
+    return;
+  }
+
+  try {
+    const created = await prisma.$transaction(async (tx) => {
+      const client = await tx.client.findUnique({ where: { id: clientId } });
+      if (!client) {
+        throw new HttpError(404, 'Client not found');
+      }
+
+      const existing = await tx.subscription.findFirst({ where: { clientId } });
+      if (existing) {
+        throw new HttpError(409, 'Client already has a subscription');
+      }
+
+      const pkg = await tx.package.create({
+        data: {
+          clientId,
+          ...validation.data.package,
+        },
+      });
+
+      return tx.subscription.create({
+        data: {
+          clientId,
+          packageId: pkg.id,
+          ...validation.data.subscription,
+        },
+        include: { package: true },
+      });
+    });
+
+    res.status(201).json({
+      status: 'ok',
+      data: formatSubscriptionResponse(created),
+    });
+  } catch (error) {
+    handleControllerError(res, error);
+  }
+}
+
+export async function updateClientSubscription(req: Request, res: Response): Promise<void> {
+  const clientId = parseClientId(req.params.id);
+  if (clientId === null) {
+    res.status(400).json({ status: 'error', message: 'Invalid client ID' });
+    return;
+  }
+
+  const validation = validateUpdateSubscriptionInput(req.body);
+  if (!validation.valid) {
+    res.status(400).json({
+      status: 'error',
+      message: validation.message,
+      errors: validation.errors,
+    });
+    return;
+  }
+
+  try {
+    const updated = await prisma.$transaction(async (tx) => {
+      const client = await tx.client.findUnique({ where: { id: clientId } });
+      if (!client) {
+        throw new HttpError(404, 'Client not found');
+      }
+
+      const existing = await tx.subscription.findFirst({ where: { clientId } });
+      if (!existing) {
+        throw new HttpError(404, 'Subscription not found');
+      }
+
+      if (Object.keys(validation.data.package).length > 0) {
+        await tx.package.update({
+          where: { id: existing.packageId },
+          data: validation.data.package,
+        });
+      }
+
+      if (Object.keys(validation.data.subscription).length > 0) {
+        return tx.subscription.update({
+          where: { id: existing.id },
+          data: validation.data.subscription,
+          include: { package: true },
+        });
+      }
+
+      const refreshed = await tx.subscription.findUnique({
+        where: { id: existing.id },
+        include: { package: true },
+      });
+
+      if (!refreshed) {
+        throw new HttpError(404, 'Subscription not found');
+      }
+
+      return refreshed;
+    });
+
+    res.status(200).json({
+      status: 'ok',
+      data: formatSubscriptionResponse(updated),
+    });
+  } catch (error) {
+    handleControllerError(res, error);
+  }
+}
