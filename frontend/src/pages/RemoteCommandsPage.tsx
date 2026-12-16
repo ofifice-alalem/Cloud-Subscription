@@ -253,7 +253,9 @@ export function RemoteCommandsPage() {
           label={`عرض تفاصيل الأمر #${row.id}`}
           variant="ghost"
           size="sm"
-          onClick={() => void handleOpenDetails(row)}
+          onClick={() => {
+            window.location.assign(`/remote-commands/${row.id}`);
+          }}
         >
           <Eye className="h-4 w-4" />
         </IconButton>

@@ -52,9 +52,14 @@ import type { Client } from '@/types/client';
 import type {
   CommunicationLogEntry,
   CommunicationLogKind,
+  KillSwitchPayload,
   RemoteCommandStatus,
   SignedRemoteCommand,
   SimulatorHttpExchange,
+  SubscriptionSyncResponseData,
+  SyncPackagePayload,
+  WanCheckDenialReason,
+  WanCheckResponseData,
 } from '@/types/local-protocol';
 import type { Subscription, SubscriptionStatus } from '@/types/subscription';
 
@@ -152,6 +157,14 @@ export function LocalSimulatorPage() {
 
   // Protocol exchange viewer & received commands
   const [lastExchange, setLastExchange] = React.useState<SimulatorHttpExchange | null>(null);
+  const [lastWanData, setLastWanData] = React.useState<WanCheckResponseData | null>(null);
+  const [lastSyncData, setLastSyncData] = React.useState<SubscriptionSyncResponseData | null>(null);
+  const [lastErrorData, setLastErrorData] = React.useState<{
+    actionLabel: string;
+    errorCode?: string;
+    message?: string;
+    httpStatus?: number;
+  } | null>(null);
   const [receivedCommands, setReceivedCommands] = React.useState<SignedRemoteCommand[]>([]);
   const [commandVerifications, setCommandVerifications] = React.useState<
     Record<number, SignatureVerificationResult>
@@ -254,6 +267,9 @@ export function LocalSimulatorPage() {
     setCommandVerifications({});
     setSelectedCommandId(null);
     setLastExchange(null);
+    setLastWanData(null);
+    setLastSyncData(null);
+    setLastErrorData(null);
     setVerificationWarning(null);
     setConnectionState('idle');
   }, [activeTarget?.client.id]);
@@ -436,6 +452,7 @@ export function LocalSimulatorPage() {
       }
 
       setVerificationWarning(null);
+      setLastErrorData(null);
       setConnectionState('connected');
       setLastSuccessAt(exchange.timestamp);
       appendLog({
@@ -448,6 +465,14 @@ export function LocalSimulatorPage() {
     }
 
     setVerificationWarning(null);
+    setLastWanData(null);
+    setLastSyncData(null);
+    setLastErrorData({
+      actionLabel,
+      errorCode,
+      message: errorMessage,
+      httpStatus: exchange.httpStatus ?? undefined,
+    });
     const isMissing = errorCode === 'ENDPOINT_NOT_IMPLEMENTED';
     setConnectionState(isMissing ? 'unavailable' : 'error');
     appendLog({
@@ -482,6 +507,9 @@ export function LocalSimulatorPage() {
         result.error?.message,
         result.verification
       );
+      if (ok && result.envelope?.data) {
+        setLastSyncData(result.envelope.data);
+      }
       if (
         ok &&
         activeTarget &&
@@ -518,13 +546,16 @@ export function LocalSimulatorPage() {
 
     try {
       const result = await localProtocolApi.wanCheck(authHeaders);
-      recordExchangeOutcome(
+      const ok = recordExchangeOutcome(
         'فحص WAN',
         result.exchange,
         result.error?.errorCode,
         result.error?.message,
         result.verification
       );
+      if (ok && result.envelope?.data) {
+        setLastWanData(result.envelope.data);
+      }
     } finally {
       setIsSending(false);
     }
@@ -609,8 +640,12 @@ export function LocalSimulatorPage() {
     }
   };
 
-  const handleSimulateExecution = async (outcome: 'executed' | 'failed') => {
-    if (!authHeaders || selectedCommandId === null) return;
+  const handleSimulateExecution = async (
+    outcome: 'executed' | 'failed',
+    overrideCommandId?: number
+  ) => {
+    const targetCmdId = overrideCommandId ?? selectedCommandId;
+    if (!authHeaders || targetCmdId === null) return;
     setIsSending(true);
 
     const payload =
@@ -635,14 +670,14 @@ export function LocalSimulatorPage() {
 
     appendLog({
       kind: 'request',
-      title: `إرسال نتيجة تنفيذ الأمر #${selectedCommandId} (${outcome})`,
-      detail: `POST /api/local/commands/${selectedCommandId}/executed`,
+      title: `إرسال نتيجة تنفيذ الأمر #${targetCmdId} (${outcome})`,
+      detail: `POST /api/local/commands/${targetCmdId}/executed`,
     });
 
     try {
-      const result = await localProtocolApi.reportExecuted(authHeaders, selectedCommandId, payload);
+      const result = await localProtocolApi.reportExecuted(authHeaders, targetCmdId, payload);
       const ok = recordExchangeOutcome(
-        `تقرير تنفيذ #${selectedCommandId}`,
+        `تقرير تنفيذ #${targetCmdId}`,
         result.exchange,
         result.error?.errorCode,
         result.error?.message
@@ -650,12 +685,12 @@ export function LocalSimulatorPage() {
       if (ok) {
         setReceivedCommands((prev) =>
           prev.map((item) =>
-            item.commandId === selectedCommandId ? { ...item, status: outcome } : item
+            item.commandId === targetCmdId ? { ...item, status: outcome } : item
           )
         );
         appendLog({
           kind: outcome === 'executed' ? 'executed' : 'error',
-          title: `أُغلقت حالة الأمر #${selectedCommandId} كـ ${outcome}`,
+          title: `أُغلقت حالة الأمر #${targetCmdId} كـ ${outcome}`,
           detail: payload.result.message,
         });
       }
@@ -1202,20 +1237,161 @@ export function LocalSimulatorPage() {
                   description="اضغط على أحد أزرار التواصل أعلاه لإرسال طلب فعلي وعرض تفاصيل الطلب والاستجابة هنا."
                 />
               ) : (
-                <div className="grid gap-4 lg:grid-cols-2">
-                  <JsonViewer
-                    title={`الطلب المرسل (${lastExchange.method} ${lastExchange.endpoint})`}
-                    value={{
-                      headers: lastExchange.headers,
-                      ...(lastExchange.requestBody !== undefined
-                        ? { body: lastExchange.requestBody }
-                        : {}),
-                    }}
-                  />
-                  <JsonViewer
-                    title={`استجابة الخادم (HTTP ${lastExchange.httpStatus ?? 'Network Error'})`}
-                    value={lastExchange.responseBody}
-                  />
+                <div className="space-y-4">
+                  {activeTab === 'wan' && lastWanData ? (
+                    <div
+                      className={`rounded-lg border p-4 ${
+                        lastWanData.allowed
+                          ? 'border-primary/40 bg-primary/5'
+                          : 'border-destructive/40 bg-destructive-subtle'
+                      }`}
+                    >
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-bold text-foreground">
+                          ما يظهر في شاشة العميل (نتيجة فحص الإنترنت)
+                        </p>
+                        <StatusBadge
+                          status={lastWanData.allowed ? 'active' : 'error'}
+                          label={lastWanData.allowed ? 'مسموح بالوصول' : 'مرفوض / متوقف'}
+                        />
+                      </div>
+                      <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+                        <div>
+                          <dt className="text-xs text-muted-foreground">الحالة للعميل</dt>
+                          <dd className="font-medium text-foreground">
+                            {
+                              (
+                                {
+                                  ACTIVE: 'الاشتراك نشط وخدمة الإنترنت مفعّلة',
+                                  WAN_DISABLED: 'خدمة الربط عبر الإنترنت معطّلة من الإدارة',
+                                  SUBSCRIPTION_EXPIRED: 'انتهت مدة صلاحية الاشتراك',
+                                  SUBSCRIPTION_SUSPENDED: 'الاشتراك معلّق حالياً من الإدارة',
+                                  CLIENT_SUSPENDED: 'حساب العميل موقوف حالياً',
+                                } satisfies Record<WanCheckDenialReason, string>
+                              )[lastWanData.reason]
+                            }
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-muted-foreground">صالح حتى</dt>
+                          <dd className="font-medium text-foreground">
+                            {lastWanData.validUntil ? formatDateTime(lastWanData.validUntil) : 'غير متاح'}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-muted-foreground">انتهاء الاشتراك</dt>
+                          <dd className="font-medium text-foreground">
+                            {lastWanData.subscription.expiresAt
+                              ? formatDateTime(lastWanData.subscription.expiresAt)
+                              : 'غير محدد'}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-muted-foreground">الأوامر المعلّقة</dt>
+                          <dd className="font-medium text-foreground">
+                            {lastWanData.pendingCommandsCount === 0
+                              ? 'لا توجد أوامر معلّقة'
+                              : `${lastWanData.pendingCommandsCount} أمر بانتظار التنفيذ`}
+                          </dd>
+                        </div>
+                      </dl>
+                    </div>
+                  ) : null}
+
+                  {activeTab === 'commands' && lastSyncData ? (
+                    <div className="rounded-lg border border-primary/30 bg-primary/5 p-4">
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-bold text-foreground">
+                          ما يظهر في شاشة العميل (حالة الاشتراك الحالية)
+                        </p>
+                        <StatusBadge
+                          status={subscriptionStatusMap[lastSyncData.subscription.status].status}
+                          label={subscriptionStatusMap[lastSyncData.subscription.status].label}
+                        />
+                      </div>
+                      <dl className="grid gap-3 text-sm sm:grid-cols-3">
+                        <div>
+                          <dt className="text-xs text-muted-foreground">الشبكة المحلية (LAN)</dt>
+                          <dd className="font-medium text-foreground">
+                            {lastSyncData.subscription.lan.enabled
+                              ? `مفعّلة — حتى ${lastSyncData.subscription.lan.maxDevices} أجهزة كاشير`
+                              : 'معطّلة'}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-muted-foreground">الربط الخارجي (WAN)</dt>
+                          <dd className="font-medium text-foreground">
+                            {lastSyncData.subscription.wan.enabled
+                              ? `مفعّل — فحص كل ${lastSyncData.subscription.wan.checkIntervalMinutes} دقيقة`
+                              : 'معطّل'}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-muted-foreground">الأوامر المنتظرة</dt>
+                          <dd className="font-medium text-foreground">
+                            {lastSyncData.pendingCommandsCount === 0
+                              ? 'لا توجد أوامر جديدة'
+                              : `${lastSyncData.pendingCommandsCount} أمر بانتظار التنفيذ`}
+                          </dd>
+                        </div>
+                      </dl>
+                    </div>
+                  ) : null}
+
+                  {!lastExchange.ok && lastErrorData ? (
+                    <div className="rounded-lg border border-destructive/40 bg-destructive-subtle p-4 text-destructive-subtle-foreground">
+                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-bold">
+                          ما يظهر في شاشة العميل (تعذر التحقق / رفض الطلب)
+                        </p>
+                        <StatusBadge
+                          status="error"
+                          label={
+                            lastErrorData.httpStatus
+                              ? `مرفوض (${lastErrorData.httpStatus})`
+                              : 'خطأ اتصال'
+                          }
+                        />
+                      </div>
+                      <p className="text-sm font-medium">
+                        {lastErrorData.errorCode === 'INVALID_CREDENTIALS'
+                          ? 'بيانات التفعيل أو الدومين غير صحيحة — تعذر التحقق من الاشتراك.'
+                          : lastErrorData.errorCode === 'DEVICE_MISMATCH'
+                            ? 'هذا الجهاز غير مصرح له باستخدام هذا الاشتراك (الاشتراك مربوط بجهاز آخر).'
+                            : lastErrorData.errorCode === 'ACTIVATION_CODE_EXPIRED'
+                              ? 'انتهت صلاحية رمز التفعيل المؤقت — يرجى طلب رمز جديد من الإدارة.'
+                              : lastErrorData.errorCode === 'ENDPOINT_NOT_IMPLEMENTED'
+                                ? 'خدمة التحقق غير متوفرة حالياً على الخادم.'
+                                : lastErrorData.message || 'تعذر إتمام الطلب مع السحابة.'}
+                      </p>
+                      {lastErrorData.errorCode ? (
+                        <p className="mt-1 text-xs opacity-80" dir="ltr">
+                          {lastErrorData.errorCode}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  <details className="rounded-lg border border-border bg-card p-3">
+                    <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">
+                      عرض / إخفاء تفاصيل المبرمجين (JSON Request & Response)
+                    </summary>
+                    <div className="mt-3 grid gap-4 lg:grid-cols-2">
+                      <JsonViewer
+                        title={`الطلب المرسل (${lastExchange.method} ${lastExchange.endpoint})`}
+                        value={{
+                          headers: lastExchange.headers,
+                          ...(lastExchange.requestBody !== undefined
+                            ? { body: lastExchange.requestBody }
+                            : {}),
+                        }}
+                      />
+                      <JsonViewer
+                        title={`استجابة الخادم (HTTP ${lastExchange.httpStatus ?? 'Network Error'})`}
+                        value={lastExchange.responseBody}
+                      />
+                    </div>
+                  </details>
                 </div>
               )}
             </ContentCard>
@@ -1278,9 +1454,50 @@ export function LocalSimulatorPage() {
                                   void handleAcknowledgeDelivered(cmd);
                                 }}
                               >
-                                تأكيد الاستلام (delivered)
+                                تأكيد الاستلام
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled={
+                                  isSending || !isVerified || !canSimulateExecution(cmd.status)
+                                }
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedCommandId(cmd.commandId);
+                                  void handleSimulateExecution('executed', cmd.commandId);
+                                }}
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                <span>تطبيق بنجاح</span>
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="destructive"
+                                disabled={
+                                  isSending || !isVerified || !canSimulateExecution(cmd.status)
+                                }
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedCommandId(cmd.commandId);
+                                  void handleSimulateExecution('failed', cmd.commandId);
+                                }}
+                              >
+                                <XCircle className="h-3.5 w-3.5" />
+                                <span>فشل</span>
                               </Button>
                             </div>
+                          </div>
+
+                          <div className="mt-3 rounded-md border border-border/70 bg-muted/40 px-3 py-2 text-xs text-foreground">
+                            <span className="font-semibold">ما يظهر للعميل: </span>
+                            {cmd.type === 'kill_switch'
+                              ? `إشعار إيقاف فوري للخدمة على هذا الجهاز (${(cmd.payload as KillSwitchPayload).reason}).`
+                              : (() => {
+                                  const p = cmd.payload as SyncPackagePayload;
+                                  return `تحديث الباقة: الحالة (${subscriptionStatusMap[p.status]?.label ?? p.status})، الشبكة المحلية (${p.lan.enabled ? `مفعّلة / ${p.lan.maxDevices} أجهزة` : 'معطّلة'})، الإنترنت (${p.wan.enabled ? `مفعّل / كل ${p.wan.checkIntervalMinutes} دقيقة` : 'معطّل'}).`;
+                                })()}
                           </div>
                           {!isVerified && verification?.message && (
                             <p className="mt-1.5 text-xs font-medium text-destructive">

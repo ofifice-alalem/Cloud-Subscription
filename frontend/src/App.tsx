@@ -9,6 +9,7 @@ import { SubscriptionsPage } from '@/pages/SubscriptionsPage';
 import { SubscriptionCreatePage } from '@/pages/SubscriptionCreatePage';
 import { SubscriptionDetailsPage } from '@/pages/SubscriptionDetailsPage';
 import { RemoteCommandsPage } from '@/pages/RemoteCommandsPage';
+import { RemoteCommandDetailsPage } from '@/pages/RemoteCommandDetailsPage';
 import { ActivationRequestsPage } from '@/pages/ActivationRequestsPage';
 import { LocalSimulatorPage } from '@/pages/LocalSimulatorPage';
 import { useTheme } from '@/hooks/use-theme';
@@ -23,7 +24,8 @@ export function App() {
   const subscriptionDetailsMatch = pathname.match(/^\/subscriptions\/(\d+)$/);
   const isSubscriptionsRoute = pathname === '/subscriptions';
   const isActivationRequestsRoute = pathname.startsWith('/activation-requests');
-  const isRemoteCommandsRoute = pathname.startsWith('/remote-commands');
+  const remoteCommandDetailsMatch = pathname.match(/^\/remote-commands\/(\d+)$/);
+  const isRemoteCommandsRoute = pathname === '/remote-commands';
   const isLocalSimulatorRoute = pathname.startsWith('/local-simulator');
   const isComponentsRoute = pathname.startsWith('/components');
   const isThemesRoute = pathname.startsWith('/themes');
@@ -40,6 +42,8 @@ export function App() {
         <SubscriptionsPage />
       ) : isActivationRequestsRoute ? (
         <ActivationRequestsPage />
+      ) : remoteCommandDetailsMatch ? (
+        <RemoteCommandDetailsPage commandId={Number(remoteCommandDetailsMatch[1])} />
       ) : isRemoteCommandsRoute ? (
         <RemoteCommandsPage />
       ) : isLocalSimulatorRoute ? (

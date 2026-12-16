@@ -216,10 +216,24 @@ export async function getRemoteCommandById(req: Request, res: Response): Promise
       return;
     }
 
+    const previousSync =
+      command.commandType === 'sync_package'
+        ? await prisma.remoteCommand.findFirst({
+            where: {
+              subscriptionId: command.subscriptionId,
+              commandType: 'sync_package',
+              id: { lt: command.id },
+            },
+            orderBy: { id: 'desc' },
+            select: { payload: true },
+          })
+        : null;
+
     res.status(200).json({
       status: 'ok',
       data: {
         ...serializeCommandSummary(command),
+        previousPayload: previousSync?.payload ?? null,
         client: command.subscription.client,
         subscription: {
           id: command.subscriptionId,

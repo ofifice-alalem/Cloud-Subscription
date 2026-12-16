@@ -25,6 +25,7 @@ export interface RemoteCommandRecord {
   commandType: RemoteCommandType;
   status: RemoteCommandStatus;
   payload: SyncPackagePayload | KillSwitchPayload | Record<string, unknown>;
+  previousPayload?: SyncPackagePayload | Record<string, unknown> | null;
   errorMessage: string | null;
   sentAt: string | null;
   deliveredAt: string | null;
