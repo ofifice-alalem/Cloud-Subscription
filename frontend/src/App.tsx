@@ -8,6 +8,7 @@ import { ClientsPage } from '@/pages/ClientsPage';
 import { SubscriptionsPage } from '@/pages/SubscriptionsPage';
 import { SubscriptionCreatePage } from '@/pages/SubscriptionCreatePage';
 import { SubscriptionDetailsPage } from '@/pages/SubscriptionDetailsPage';
+import { LocalSimulatorPage } from '@/pages/LocalSimulatorPage';
 import { useTheme } from '@/hooks/use-theme';
 
 export function App() {
@@ -19,6 +20,7 @@ export function App() {
   const isSubscriptionCreateRoute = pathname === '/subscriptions/new';
   const subscriptionDetailsMatch = pathname.match(/^\/subscriptions\/(\d+)$/);
   const isSubscriptionsRoute = pathname === '/subscriptions';
+  const isLocalSimulatorRoute = pathname.startsWith('/local-simulator');
   const isComponentsRoute = pathname.startsWith('/components');
   const isThemesRoute = pathname.startsWith('/themes');
 
@@ -32,6 +34,8 @@ export function App() {
         <SubscriptionDetailsPage clientId={Number(subscriptionDetailsMatch[1])} />
       ) : isSubscriptionsRoute ? (
         <SubscriptionsPage />
+      ) : isLocalSimulatorRoute ? (
+        <LocalSimulatorPage />
       ) : isThemesRoute ? (
         <ThemesPage />
       ) : isComponentsRoute ? (
@@ -51,6 +55,9 @@ export function App() {
               </Button>
               <Button asChild variant="outline">
                 <a href="/subscriptions">إدارة الاشتراكات (/subscriptions)</a>
+              </Button>
+              <Button asChild variant="outline">
+                <a href="/local-simulator">محاكي المنظومة المحلية (/local-simulator)</a>
               </Button>
               <Button variant="soft" asChild>
                 <a href="/components">معرض المكونات (/components)</a>
