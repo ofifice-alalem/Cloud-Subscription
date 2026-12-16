@@ -25,10 +25,7 @@ import {
   SelectValue,
 } from '@/components/forms';
 import { AppLayout, PageHeader, type NavItem } from '@/components/layout';
-import {
-  SubscriptionDetailsDrawer,
-  SubscriptionFormDialog,
-} from '@/components/subscriptions';
+import { SubscriptionFormDialog } from '@/components/subscriptions';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { useToast } from '@/hooks/use-toast';
@@ -86,8 +83,8 @@ const subscriptionStatusConfig: Record<
   suspended: { status: 'error', label: 'موقوف' },
 };
 
-function formatDate(value?: string | null): string {
-  if (!value) return '—';
+function formatDate(value?: string | null, fallback = '—'): string {
+  if (!value) return fallback;
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return value;
   return parsed.toLocaleDateString('ar-LY', {
@@ -116,13 +113,10 @@ export function SubscriptionsPage() {
   const [statusFilter, setStatusFilter] = React.useState<'all' | SubscriptionStatus>('all');
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
-  const [formDialogOpen, setFormDialogOpen] = React.useState(false);
+  const [editDialogOpen, setEditDialogOpen] = React.useState(false);
   const [editingSubscription, setEditingSubscription] = React.useState<Subscription | null>(null);
   const [serverErrors, setServerErrors] = React.useState<Record<string, string> | undefined>();
   const [apiError, setApiError] = React.useState<string | null>(null);
-
-  const [detailsOpen, setDetailsOpen] = React.useState(false);
-  const [selectedSubscription, setSelectedSubscription] = React.useState<Subscription | null>(null);
 
   const fetchSubscriptionsData = React.useCallback(async () => {
     setIsLoading(true);
@@ -194,63 +188,27 @@ export function SubscriptionsPage() {
     setApiError(null);
   };
 
-  const handleOpenAdd = () => {
-    setEditingSubscription(null);
-    resetFormErrors();
-    setFormDialogOpen(true);
-  };
-
   const handleOpenEdit = (subscription: Subscription) => {
     setEditingSubscription(subscription);
     resetFormErrors();
-    setFormDialogOpen(true);
+    setEditDialogOpen(true);
   };
 
-  const handleOpenDetails = async (subscription: Subscription) => {
-    setSelectedSubscription(subscription);
-    setDetailsOpen(true);
-
-    try {
-      const freshSub = await subscriptionsApi.getByClientId(subscription.clientId);
-      const matchingClient = clients.find((c) => c.id === subscription.clientId);
-      setSelectedSubscription(enrichWithClient(freshSub, matchingClient));
-    } catch (error) {
-      const message =
-        error instanceof ApiError ? error.message : 'تعذر تحديث تفاصيل الاشتراك من الخادم.';
-      toast({
-        variant: 'destructive',
-        title: 'تعذر جلب تفاصيل الاشتراك',
-        description: message,
-      });
-    }
-  };
-
-  const handleFormSubmit = async (values: SubscriptionFormValues) => {
+  const handleEditSubmit = async (values: SubscriptionFormValues) => {
+    if (!editingSubscription) return;
     setIsSubmitting(true);
     resetFormErrors();
 
     try {
-      if (editingSubscription) {
-        const updated = await subscriptionsApi.update(editingSubscription.clientId, values);
-        const matchingClient = clients.find((c) => c.id === editingSubscription.clientId);
-        if (selectedSubscription?.id === editingSubscription.id) {
-          setSelectedSubscription(enrichWithClient(updated, matchingClient));
-        }
-      } else {
-        const clientId = Number(values.clientId);
-        await subscriptionsApi.create(clientId, values);
-      }
-
+      await subscriptionsApi.update(editingSubscription.clientId, values);
       await fetchSubscriptionsData();
 
       toast({
-        title: editingSubscription ? 'تم تحديث الاشتراك' : 'تم إنشاء الاشتراك',
-        description: editingSubscription
-          ? `تم حفظ تعديلات الاشتراك للدومين "${values.domain}".`
-          : `تم تسجيل الاشتراك للدومين "${values.domain}" في قاعدة البيانات.`,
+        title: 'تم تحديث الاشتراك',
+        description: `تم حفظ تعديلات الاشتراك للدومين "${values.domain}".`,
       });
 
-      setFormDialogOpen(false);
+      setEditDialogOpen(false);
       setEditingSubscription(null);
     } catch (error) {
       if (error instanceof ApiError) {
@@ -258,15 +216,15 @@ export function SubscriptionsPage() {
         setApiError(error.message);
         toast({
           variant: 'destructive',
-          title: 'فشل حفظ الاشتراك',
+          title: 'فشل تحديث الاشتراك',
           description: error.message,
         });
       } else {
-        const fallback = 'حدث خطأ غير متوقع أثناء حفظ بيانات الاشتراك.';
+        const fallback = 'حدث خطأ غير متوقع أثناء تحديث بيانات الاشتراك.';
         setApiError(fallback);
         toast({
           variant: 'destructive',
-          title: 'فشل حفظ الاشتراك',
+          title: 'فشل تحديث الاشتراك',
           description: fallback,
         });
       }
@@ -280,23 +238,37 @@ export function SubscriptionsPage() {
       key: 'client',
       header: 'العميل',
       cell: (row) => (
-        <span className="font-semibold text-foreground">
-          {row.clientName || `عميل #${row.clientId}`}
-        </span>
+        <div className="min-w-[140px]">
+          <a
+            href={`/subscriptions/${row.clientId}`}
+            className="font-semibold text-foreground transition-colors hover:text-primary"
+          >
+            {row.clientName || `عميل #${row.clientId}`}
+          </a>
+          {row.clientStatus === 'suspended' && (
+            <p className="text-xs text-destructive">حساب العميل موقوف</p>
+          )}
+        </div>
       ),
     },
     {
-      key: 'domain',
-      header: 'الدومين',
+      key: 'binding',
+      header: 'الدومين وكود التفعيل',
       cell: (row) => (
-        <span dir="ltr" className="inline-block text-muted-foreground">
-          {row.domain}
-        </span>
+        <div className="min-w-[170px] space-y-0.5">
+          <div dir="ltr" className="text-start font-mono text-xs font-medium text-foreground">
+            {row.domain}
+          </div>
+          <div dir="ltr" className="text-start font-mono text-[11px] text-muted-foreground">
+            {row.activationCode}
+          </div>
+        </div>
       ),
     },
     {
       key: 'status',
       header: 'حالة الاشتراك',
+      className: 'whitespace-nowrap',
       cell: (row) => {
         const badge = subscriptionStatusConfig[row.status];
         return <StatusBadge status={badge.status} label={badge.label} />;
@@ -305,35 +277,50 @@ export function SubscriptionsPage() {
     {
       key: 'lan',
       header: 'خدمة LAN',
+      className: 'whitespace-nowrap',
       cell: (row) => (
         <div className="flex items-center gap-2">
           <StatusBadge
             status={row.lanEnabled ? 'active' : 'inactive'}
             label={row.lanEnabled ? 'مفعّلة' : 'معطّلة'}
           />
-          <span className="text-xs text-muted-foreground">({row.maxLanDevices})</span>
+          {row.lanEnabled && (
+            <span className="text-xs text-muted-foreground">({row.maxLanDevices} أجهزة)</span>
+          )}
         </div>
       ),
     },
     {
       key: 'wan',
       header: 'خدمة WAN',
+      className: 'whitespace-nowrap',
       cell: (row) => (
-        <StatusBadge
-          status={row.wanEnabled ? 'active' : 'inactive'}
-          label={row.wanEnabled ? 'مفعّلة' : 'معطّلة'}
-        />
+        <div className="flex items-center gap-2">
+          <StatusBadge
+            status={row.wanEnabled ? 'active' : 'inactive'}
+            label={row.wanEnabled ? 'مفعّلة' : 'معطّلة'}
+          />
+          {row.wanEnabled && (
+            <span className="text-xs text-muted-foreground">({row.checkIntervalMinutes} د)</span>
+          )}
+        </div>
       ),
     },
     {
       key: 'expiresAt',
-      header: 'تاريخ الانتهاء',
-      cell: (row) => <span className="text-muted-foreground">{formatDate(row.expiresAt)}</span>,
+      header: 'انتهاء WAN',
+      className: 'whitespace-nowrap',
+      cell: (row) => (
+        <span className="text-sm text-muted-foreground">
+          {formatDate(row.expiresAt, row.wanEnabled ? '—' : 'LAN فقط')}
+        </span>
+      ),
     },
     {
       key: 'actions',
       header: 'الإجراءات',
       align: 'end',
+      className: 'whitespace-nowrap',
       cell: (row) => (
         <div className="flex items-center justify-end gap-1">
           <IconButton
@@ -341,7 +328,7 @@ export function SubscriptionsPage() {
             tooltip="عرض التفاصيل"
             variant="ghost"
             size="sm"
-            onClick={() => void handleOpenDetails(row)}
+            onClick={() => window.location.assign(`/subscriptions/${row.clientId}`)}
           >
             <Eye className="h-4 w-4" />
           </IconButton>
@@ -373,9 +360,11 @@ export function SubscriptionsPage() {
           title="الاشتراكات"
           description="إدارة اشتراكات العملاء وإعدادات خدمتي LAN وWAN لكل اشتراك بشكل مستقل."
           actions={
-            <Button onClick={handleOpenAdd}>
-              <Plus className="h-4 w-4" />
-              <span>إضافة اشتراك</span>
+            <Button asChild>
+              <a href="/subscriptions/new">
+                <Plus className="h-4 w-4" />
+                <span>إضافة اشتراك</span>
+              </a>
             </Button>
           }
         />
@@ -436,9 +425,9 @@ export function SubscriptionsPage() {
       </div>
 
       <SubscriptionFormDialog
-        open={formDialogOpen}
+        open={editDialogOpen}
         onOpenChange={(open) => {
-          setFormDialogOpen(open);
+          setEditDialogOpen(open);
           if (!open) {
             setEditingSubscription(null);
             resetFormErrors();
@@ -449,14 +438,7 @@ export function SubscriptionsPage() {
         isSubmitting={isSubmitting}
         serverErrors={serverErrors}
         apiError={apiError}
-        onSubmit={handleFormSubmit}
-      />
-
-      <SubscriptionDetailsDrawer
-        open={detailsOpen}
-        onOpenChange={setDetailsOpen}
-        subscription={selectedSubscription}
-        onEdit={handleOpenEdit}
+        onSubmit={handleEditSubmit}
       />
     </AppLayout>
   );

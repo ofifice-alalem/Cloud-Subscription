@@ -6,6 +6,8 @@ import { ComponentsShowcase } from '@/pages/ComponentsShowcase';
 import { ThemesPage } from '@/pages/ThemesPage';
 import { ClientsPage } from '@/pages/ClientsPage';
 import { SubscriptionsPage } from '@/pages/SubscriptionsPage';
+import { SubscriptionCreatePage } from '@/pages/SubscriptionCreatePage';
+import { SubscriptionDetailsPage } from '@/pages/SubscriptionDetailsPage';
 import { useTheme } from '@/hooks/use-theme';
 
 export function App() {
@@ -14,7 +16,9 @@ export function App() {
 
   const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
   const isClientsRoute = pathname.startsWith('/clients');
-  const isSubscriptionsRoute = pathname.startsWith('/subscriptions');
+  const isSubscriptionCreateRoute = pathname === '/subscriptions/new';
+  const subscriptionDetailsMatch = pathname.match(/^\/subscriptions\/(\d+)$/);
+  const isSubscriptionsRoute = pathname === '/subscriptions';
   const isComponentsRoute = pathname.startsWith('/components');
   const isThemesRoute = pathname.startsWith('/themes');
 
@@ -22,6 +26,10 @@ export function App() {
     <TooltipProvider delayDuration={200}>
       {isClientsRoute ? (
         <ClientsPage />
+      ) : isSubscriptionCreateRoute ? (
+        <SubscriptionCreatePage />
+      ) : subscriptionDetailsMatch ? (
+        <SubscriptionDetailsPage clientId={Number(subscriptionDetailsMatch[1])} />
       ) : isSubscriptionsRoute ? (
         <SubscriptionsPage />
       ) : isThemesRoute ? (

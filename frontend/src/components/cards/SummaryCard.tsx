@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 
 export interface SummaryMetric {
   label: string;
-  value: string | number;
+  value: React.ReactNode;
 }
 
 export interface SummaryCardProps {

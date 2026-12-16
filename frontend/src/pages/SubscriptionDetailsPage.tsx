@@ -1,0 +1,453 @@
+import * as React from 'react';
+import {
+  ArrowRight,
+  CreditCard,
+  Globe,
+  Layers,
+  Network,
+  Palette,
+  Pencil,
+  ShieldCheck,
+  User,
+  Users,
+} from 'lucide-react';
+import { EmptyState, LoadingState, StatusBadge, type StatusType } from '@/components/data-display';
+import { AppLayout, PageHeader, type NavItem } from '@/components/layout';
+import { SubscriptionFormDialog } from '@/components/subscriptions';
+import { Button } from '@/components/ui/button';
+import { useToast } from '@/hooks/use-toast';
+import { ApiError } from '@/lib/api';
+import { clientsApi } from '@/services/clients.api';
+import { subscriptionsApi } from '@/services/subscriptions.api';
+import type {
+  BindingStatus,
+  Subscription,
+  SubscriptionClientOption,
+  SubscriptionFormValues,
+  SubscriptionStatus,
+} from '@/types/subscription';
+
+export interface SubscriptionDetailsPageProps {
+  clientId: number;
+}
+
+const navItems: NavItem[] = [
+  { id: 'clients', label: 'العملاء', section: 'الإدارة', icon: <Users className="h-4 w-4" /> },
+  {
+    id: 'subscriptions',
+    label: 'الاشتراكات',
+    section: 'الإدارة',
+    icon: <CreditCard className="h-4 w-4" />,
+  },
+  { id: 'components', label: 'معرض المكونات', section: 'النظام', icon: <Layers className="h-4 w-4" /> },
+  { id: 'themes', label: 'الثيمات والألوان', section: 'النظام', icon: <Palette className="h-4 w-4" /> },
+];
+
+const routeByNavId: Record<string, string> = {
+  clients: '/clients',
+  subscriptions: '/subscriptions',
+  components: '/components',
+  themes: '/themes',
+};
+
+const subscriptionStatusMap: Record<SubscriptionStatus, { status: StatusType; label: string }> = {
+  active: { status: 'active', label: 'نشط' },
+  expired: { status: 'warning', label: 'منتهي' },
+  suspended: { status: 'error', label: 'موقوف' },
+};
+
+const bindingStatusMap: Record<BindingStatus, { status: StatusType; label: string }> = {
+  unbound: { status: 'inactive', label: 'غير مربوط' },
+  bound: { status: 'active', label: 'مربوط' },
+  mismatch: { status: 'error', label: 'غير متطابق' },
+};
+
+function formatDate(value?: string | null, fallback = '—'): string {
+  if (!value) return fallback;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  return parsed.toLocaleDateString('ar-LY', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPageProps) {
+  const { toast } = useToast();
+
+  const [subscription, setSubscription] = React.useState<Subscription | null>(null);
+  const [isLoading, setIsLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
+
+  const [editOpen, setEditOpen] = React.useState(false);
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [serverErrors, setServerErrors] = React.useState<Record<string, string> | undefined>();
+  const [apiError, setApiError] = React.useState<string | null>(null);
+
+  const fetchDetails = React.useCallback(async () => {
+    setIsLoading(true);
+    setLoadError(null);
+    try {
+      const [client, sub] = await Promise.all([
+        clientsApi.getById(clientId),
+        subscriptionsApi.getByClientId(clientId),
+      ]);
+      setSubscription({
+        ...sub,
+        clientName: client.name,
+        clientStatus: client.status,
+      });
+    } catch (error) {
+      const message =
+        error instanceof ApiError ? error.message : 'تعذر تحميل تفاصيل الاشتراك من الخادم.';
+      setLoadError(message);
+      setSubscription(null);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [clientId]);
+
+  React.useEffect(() => {
+    void fetchDetails();
+  }, [fetchDetails]);
+
+  const handleSelectNav = (id: string) => {
+    const target = routeByNavId[id];
+    if (target && typeof window !== 'undefined' && window.location.pathname !== target) {
+      window.location.assign(target);
+    }
+  };
+
+  const handleEditSubmit = async (values: SubscriptionFormValues) => {
+    if (!subscription) return;
+    setIsSubmitting(true);
+    setServerErrors(undefined);
+    setApiError(null);
+
+    try {
+      await subscriptionsApi.update(subscription.clientId, values);
+      await fetchDetails();
+
+      toast({
+        title: 'تم تحديث الاشتراك',
+        description: `تم حفظ تعديلات الاشتراك للدومين "${values.domain}".`,
+      });
+      setEditOpen(false);
+    } catch (error) {
+      if (error instanceof ApiError) {
+        setServerErrors(error.fieldErrors);
+        setApiError(error.message);
+        toast({
+          variant: 'destructive',
+          title: 'فشل تحديث الاشتراك',
+          description: error.message,
+        });
+      } else {
+        const fallback = 'حدث خطأ غير متوقع أثناء تحديث الاشتراك.';
+        setApiError(fallback);
+        toast({
+          variant: 'destructive',
+          title: 'فشل تحديث الاشتراك',
+          description: fallback,
+        });
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const clientOptions = React.useMemo<SubscriptionClientOption[]>(
+    () =>
+      subscription
+        ? [
+            {
+              id: subscription.clientId,
+              name: subscription.clientName || `عميل #${subscription.clientId}`,
+              hasSubscription: true,
+            },
+          ]
+        : [],
+    [subscription]
+  );
+
+  const subBadge = subscription ? subscriptionStatusMap[subscription.status] : null;
+  const bindBadge = subscription ? bindingStatusMap[subscription.bindingStatus] : null;
+
+  return (
+    <AppLayout
+      navItems={navItems}
+      activeNavId="subscriptions"
+      onSelectNav={handleSelectNav}
+      brandTitle="إدارة الاشتراكات السحابية"
+    >
+      <div className="space-y-6">
+        <PageHeader
+          title={subscription?.clientName ? `اشتراك: ${subscription.clientName}` : 'تفاصيل الاشتراك'}
+          description={subscription?.domain || 'عرض تفاصيل الاشتراك وإعدادات خدمتي LAN وWAN'}
+          actions={
+            <>
+              <Button variant="outline" asChild>
+                <a href="/subscriptions">
+                  <ArrowRight className="h-4 w-4" />
+                  <span>العودة إلى الاشتراكات</span>
+                </a>
+              </Button>
+              {subscription && (
+                <Button
+                  onClick={() => {
+                    setServerErrors(undefined);
+                    setApiError(null);
+                    setEditOpen(true);
+                  }}
+                >
+                  <Pencil className="h-4 w-4" />
+                  <span>تعديل الاشتراك</span>
+                </Button>
+              )}
+            </>
+          }
+        />
+
+        {isLoading ? (
+          <LoadingState variant="skeleton" rows={6} />
+        ) : !subscription || !subBadge || !bindBadge ? (
+          <EmptyState
+            title="تعذر عرض الاشتراك"
+            description={loadError || 'لم يتم العثور على اشتراك لهذا العميل.'}
+            icon={<ShieldCheck className="h-5 w-5" />}
+            action={
+              <Button variant="outline" asChild>
+                <a href="/subscriptions">العودة إلى قائمة الاشتراكات</a>
+              </Button>
+            }
+          />
+        ) : (
+          <section className="overflow-hidden rounded-control border border-border">
+            {/* Row 1: 4-Column Hairline KPI Strip */}
+            <div className="grid grid-cols-1 divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-x-reverse lg:grid-cols-4 lg:divide-y-0">
+              <div className="p-6">
+                <p className="text-sm font-medium text-muted-foreground">حالة الاشتراك</p>
+                <p className="mt-2.5 text-3xl font-bold tracking-tight text-foreground">
+                  {subBadge.label}
+                </p>
+                <div className="mt-3 flex items-center gap-2 text-xs">
+                  <StatusBadge status={subBadge.status} label={subBadge.label} />
+                  <span className="text-muted-foreground">الربط: {bindBadge.label}</span>
+                </div>
+              </div>
+
+              <div className="p-6">
+                <p className="text-sm font-medium text-muted-foreground">أجهزة الشبكة المحلية (LAN)</p>
+                <p className="mt-2.5 text-3xl font-bold tracking-tight text-foreground tabular-nums">
+                  {subscription.lanEnabled ? subscription.maxLanDevices : 0}
+                </p>
+                <div className="mt-3 flex items-center gap-2 text-xs">
+                  <StatusBadge
+                    status={subscription.lanEnabled ? 'active' : 'inactive'}
+                    label={subscription.lanEnabled ? 'مفعّلة' : 'معطّلة'}
+                  />
+                  <span className="text-muted-foreground">أجهزة إضافية</span>
+                </div>
+              </div>
+
+              <div className="p-6">
+                <p className="text-sm font-medium text-muted-foreground">الفحص الدوري (WAN)</p>
+                <p className="mt-2.5 text-3xl font-bold tracking-tight text-foreground tabular-nums">
+                  {subscription.wanEnabled ? `${subscription.checkIntervalMinutes} د` : '—'}
+                </p>
+                <div className="mt-3 flex items-center gap-2 text-xs">
+                  <StatusBadge
+                    status={subscription.wanEnabled ? 'active' : 'inactive'}
+                    label={subscription.wanEnabled ? 'مفعّلة' : 'معطّلة'}
+                  />
+                  <span className="text-muted-foreground">
+                    {subscription.wanEnabled ? 'الربط الخارجي' : 'محلي فقط'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="p-6">
+                <p className="text-sm font-medium text-muted-foreground">انتهاء خدمة WAN</p>
+                <p className="mt-2.5 text-2xl font-bold tracking-tight text-foreground">
+                  {subscription.wanEnabled
+                    ? formatDate(subscription.expiresAt, 'غير محدد')
+                    : 'LAN فقط'}
+                </p>
+                <p className="mt-3 text-xs text-muted-foreground">
+                  بدأ في {formatDate(subscription.startsAt)}
+                </p>
+              </div>
+            </div>
+
+            {/* Row 2: Client Info (Right in RTL) + Binding Details (Left in RTL) */}
+            <div className="grid divide-y divide-border border-t border-border lg:grid-cols-12 lg:divide-x lg:divide-x-reverse lg:divide-y-0">
+              <div className="p-6 lg:col-span-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <User className="h-4 w-4 text-muted-foreground" />
+                    <h2 className="text-base font-semibold text-foreground">بيانات العميل</h2>
+                  </div>
+                  {subscription.clientStatus && (
+                    <StatusBadge
+                      status={subscription.clientStatus === 'active' ? 'active' : 'error'}
+                      label={subscription.clientStatus === 'active' ? 'نشط' : 'موقوف'}
+                    />
+                  )}
+                </div>
+
+                <dl className="mt-4 divide-y divide-border text-sm">
+                  <div className="flex items-center justify-between gap-4 py-2.5">
+                    <dt className="text-muted-foreground">الاسم</dt>
+                    <dd className="font-semibold text-foreground">
+                      {subscription.clientName || `عميل #${subscription.clientId}`}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-4 py-2.5">
+                    <dt className="text-muted-foreground">معرّف العميل</dt>
+                    <dd className="tabular-nums text-foreground">#{subscription.clientId}</dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-4 py-2.5">
+                    <dt className="text-muted-foreground">ملف العميل</dt>
+                    <dd>
+                      <a href="/clients" className="font-medium text-primary hover:underline">
+                        إدارة العملاء
+                      </a>
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+
+              <div className="p-6 lg:col-span-8">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="h-4 w-4 text-muted-foreground" />
+                    <h2 className="text-base font-semibold text-foreground">بيانات الربط والتحقق</h2>
+                  </div>
+                  <StatusBadge status={bindBadge.status} label={bindBadge.label} />
+                </div>
+
+                <dl className="mt-4 divide-y divide-border text-sm">
+                  <div className="flex items-center justify-between gap-4 py-2.5">
+                    <dt className="text-muted-foreground">الدومين</dt>
+                    <dd dir="ltr" className="font-mono text-xs font-medium text-foreground">
+                      {subscription.domain}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-4 py-2.5">
+                    <dt className="text-muted-foreground">كود التفعيل</dt>
+                    <dd dir="ltr" className="font-mono text-xs font-medium text-foreground">
+                      {subscription.activationCode}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-4 py-2.5">
+                    <dt className="text-muted-foreground">معرّف الجهاز</dt>
+                    <dd dir="ltr" className="font-mono text-xs font-medium text-foreground">
+                      {subscription.deviceId || 'غير مربوط'}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-4 py-2.5">
+                    <dt className="text-muted-foreground">آخر تحقق سحابي</dt>
+                    <dd className="text-foreground">
+                      {formatDate(subscription.lastVerifiedAt, 'لم يتم التحقق بعد')}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+            </div>
+
+            {/* Row 3: 2-Column Independent Services Split */}
+            <div className="grid divide-y divide-border border-t border-border lg:grid-cols-2 lg:divide-x lg:divide-x-reverse lg:divide-y-0">
+              <div className="p-6">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <Network className="h-4 w-4 text-primary" />
+                    <div>
+                      <h2 className="text-base font-semibold text-foreground">
+                        خدمة الشبكة المحلية (LAN)
+                      </h2>
+                      <p className="text-xs text-muted-foreground">
+                        تعمل داخل المحل باستقلالية تامة عن الإنترنت.
+                      </p>
+                    </div>
+                  </div>
+                  <StatusBadge
+                    status={subscription.lanEnabled ? 'active' : 'inactive'}
+                    label={subscription.lanEnabled ? 'مفعّلة' : 'معطّلة'}
+                  />
+                </div>
+
+                <dl className="mt-5 divide-y divide-border text-sm">
+                  <div className="flex items-center justify-between py-2.5">
+                    <dt className="text-muted-foreground">الحد الأقصى لأجهزة LAN</dt>
+                    <dd className="font-semibold text-foreground tabular-nums">
+                      {subscription.maxLanDevices} أجهزة
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between py-2.5">
+                    <dt className="text-muted-foreground">نطاق الاحتساب</dt>
+                    <dd className="text-foreground">الأجهزة الإضافية (دون localhost)</dd>
+                  </div>
+                </dl>
+              </div>
+
+              <div className="p-6">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <Globe className="h-4 w-4 text-primary" />
+                    <div>
+                      <h2 className="text-base font-semibold text-foreground">
+                        خدمة الربط الخارجي (WAN)
+                      </h2>
+                      <p className="text-xs text-muted-foreground">
+                        التحقق السحابي والمزامنة وتاريخ الصلاحية.
+                      </p>
+                    </div>
+                  </div>
+                  <StatusBadge
+                    status={subscription.wanEnabled ? 'active' : 'inactive'}
+                    label={subscription.wanEnabled ? 'مفعّلة' : 'معطّلة'}
+                  />
+                </div>
+
+                <dl className="mt-5 divide-y divide-border text-sm">
+                  <div className="flex items-center justify-between py-2.5">
+                    <dt className="text-muted-foreground">مدة الفحص الدوري</dt>
+                    <dd className="font-semibold text-foreground tabular-nums">
+                      {subscription.checkIntervalMinutes} دقيقة
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between py-2.5">
+                    <dt className="text-muted-foreground">تاريخ انتهاء WAN</dt>
+                    <dd className="font-semibold text-foreground">
+                      {subscription.wanEnabled
+                        ? formatDate(subscription.expiresAt, 'غير محدد')
+                        : 'غير مطلوب (LAN فقط)'}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+            </div>
+          </section>
+        )}
+      </div>
+
+      <SubscriptionFormDialog
+        open={editOpen}
+        onOpenChange={(open) => {
+          setEditOpen(open);
+          if (!open) {
+            setServerErrors(undefined);
+            setApiError(null);
+          }
+        }}
+        subscription={subscription}
+        clients={clientOptions}
+        isSubmitting={isSubmitting}
+        serverErrors={serverErrors}
+        apiError={apiError}
+        onSubmit={handleEditSubmit}
+      />
+    </AppLayout>
+  );
+}

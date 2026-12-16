@@ -17,7 +17,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { AppLayout, PageHeader, type NavItem, type NotificationItem } from '@/components/layout';
-import { ContentCard, InfoCard, SummaryCard } from '@/components/cards';
+import { ContentCard, InfoCard, ServiceStatusCard, SummaryCard } from '@/components/cards';
 import {
   DataTable,
   EmptyState,
@@ -528,6 +528,34 @@ export function ComponentsShowcase() {
                 جميع الألوان والحواف تعتمد على متغيرات CSS المركزية.
               </p>
             }
+          />
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <ServiceStatusCard
+            title="بطاقة خدمة مفعّلة (ServiceStatusCard)"
+            description="تُستخدم لعرض حالة خدمة مستقلة ومقاييسها"
+            icon={<ShieldCheck className="h-4 w-4" />}
+            enabled
+            metrics={[
+              { label: 'السعة المعتمدة', value: '5 وحدات' },
+              { label: 'زمن الاستجابة', value: 'كل 60 دقيقة' },
+            ]}
+            footer={
+              <p className="text-xs text-muted-foreground">
+                مثال على عرض خدمة نشطة ضمن تفاصيل الاشتراك.
+              </p>
+            }
+          />
+          <ServiceStatusCard
+            title="بطاقة خدمة معطّلة (ServiceStatusCard)"
+            description="تُظهر الحالة غير المفعّلة بوضوح بصري هادئ"
+            icon={<Database className="h-4 w-4" />}
+            enabled={false}
+            metrics={[
+              { label: 'الوضع الحالي', value: 'متوقف' },
+              { label: 'آخر فحص', value: '—' },
+            ]}
           />
         </div>
       </section>
