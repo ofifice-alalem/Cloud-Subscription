@@ -70,6 +70,19 @@ function formatDate(value?: string | null, fallback = '—'): string {
   });
 }
 
+function formatDateTime(value?: string | null, fallback = '—'): string {
+  if (!value) return fallback;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  return parsed.toLocaleString('ar-LY', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 function toExternalDomainUrl(domain: string): string {
   const trimmed = domain.trim();
   if (/^https?:\/\//i.test(trimmed)) return trimmed;
@@ -368,6 +381,16 @@ export function SubscriptionsPage() {
       cell: (row) => (
         <span className="text-sm text-muted-foreground tabular-nums">
           {row.wanEnabled ? formatDate(row.expiresAt) : '—'}
+        </span>
+      ),
+    },
+    {
+      key: 'lastVerifiedAt',
+      header: 'آخر اتصال',
+      className: 'whitespace-nowrap',
+      cell: (row) => (
+        <span className="text-sm text-muted-foreground tabular-nums">
+          {formatDateTime(row.lastVerifiedAt, 'لم يتصل بعد')}
         </span>
       ),
     },

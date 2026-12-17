@@ -22,6 +22,8 @@ export interface Subscription {
   startsAt: string;
   expiresAt: string | null;
   lastVerifiedAt: string | null;
+  lastCommandReceivedAt?: string | null;
+  lastSyncedAt?: string | null;
   lanEnabled: boolean;
   maxLanDevices: number;
   wanEnabled: boolean;
@@ -33,6 +35,7 @@ export interface Subscription {
     status: 'pending' | 'delivered' | 'executed' | 'failed';
     errorMessage: string | null;
     createdAt: string;
+    deliveredAt?: string | null;
     executedAt: string | null;
   } | null;
   createdAt: string;

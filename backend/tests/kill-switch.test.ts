@@ -269,6 +269,8 @@ describe('Manual Kill Switch API & Execution Lifecycle', () => {
     expect(subFinal.body.data.status).toBe('suspended');
     expect(subFinal.body.data.lanEnabled).toBe(true);
     expect(subFinal.body.data.maxLanDevices).toBe(5);
+    expect(typeof subFinal.body.data.lastCommandReceivedAt).toBe('string');
+    expect(typeof subFinal.body.data.lastSyncedAt).toBe('string');
 
     // 5. Reactivate subscription -> status becomes active, sync_package enqueued, WAN check allowed again
     const reactivateRes = await request(app)
@@ -277,6 +279,10 @@ describe('Manual Kill Switch API & Execution Lifecycle', () => {
       .expect(200);
     expect(reactivateRes.body.data.status).toBe('active');
     expect(reactivateRes.body.data.lastCommand?.commandType).toBe('sync_package');
+    expect(reactivateRes.body.data.lastCommandReceivedAt).toBe(
+      subFinal.body.data.lastCommandReceivedAt
+    );
+    expect(reactivateRes.body.data.lastSyncedAt).toBe(subFinal.body.data.lastSyncedAt);
 
     const wanAllowedRes = await request(app)
       .post('/api/local/wan-check')

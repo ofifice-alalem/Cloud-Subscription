@@ -21,11 +21,52 @@ type SubscriptionWithPackage = Subscription & {
     status: string;
     errorMessage: string | null;
     createdAt: Date;
+    deliveredAt: Date | null;
     executedAt: Date | null;
   }>;
 };
 
-function formatSubscriptionResponse(record: SubscriptionWithPackage) {
+const latestCommandSelect = {
+  id: true,
+  commandType: true,
+  status: true,
+  errorMessage: true,
+  createdAt: true,
+  deliveredAt: true,
+  executedAt: true,
+} as const;
+
+interface SubscriptionSyncTimestamps {
+  lastCommandReceivedAt: Date | null;
+  lastSyncedAt: Date | null;
+}
+
+async function fetchSubscriptionSyncTimestamps(
+  subscriptionId: number
+): Promise<SubscriptionSyncTimestamps> {
+  const [lastDelivered, lastExecuted] = await Promise.all([
+    prisma.remoteCommand.findFirst({
+      where: { subscriptionId, deliveredAt: { not: null } },
+      orderBy: [{ deliveredAt: 'desc' }, { id: 'desc' }],
+      select: { deliveredAt: true },
+    }),
+    prisma.remoteCommand.findFirst({
+      where: { subscriptionId, status: 'executed', executedAt: { not: null } },
+      orderBy: [{ executedAt: 'desc' }, { id: 'desc' }],
+      select: { executedAt: true },
+    }),
+  ]);
+
+  return {
+    lastCommandReceivedAt: lastDelivered?.deliveredAt ?? null,
+    lastSyncedAt: lastExecuted?.executedAt ?? null,
+  };
+}
+
+function formatSubscriptionResponse(
+  record: SubscriptionWithPackage,
+  syncTimestamps?: SubscriptionSyncTimestamps
+) {
   const latestCmd = record.remoteCommands?.[0] ?? null;
   return {
     id: record.id,
@@ -41,6 +82,11 @@ function formatSubscriptionResponse(record: SubscriptionWithPackage) {
     startsAt: record.startsAt,
     expiresAt: record.expiresAt,
     lastVerifiedAt: record.lastVerifiedAt,
+    lastCommandReceivedAt:
+      syncTimestamps?.lastCommandReceivedAt ?? latestCmd?.deliveredAt ?? null,
+    lastSyncedAt:
+      syncTimestamps?.lastSyncedAt ??
+      (latestCmd?.status === 'executed' ? latestCmd.executedAt : null),
     lanEnabled: record.package.lanEnabled,
     maxLanDevices: record.package.maxLanDevices,
     wanEnabled: record.package.wanEnabled,
@@ -53,6 +99,7 @@ function formatSubscriptionResponse(record: SubscriptionWithPackage) {
           status: latestCmd.status,
           errorMessage: latestCmd.errorMessage,
           createdAt: latestCmd.createdAt,
+          deliveredAt: latestCmd.deliveredAt,
           executedAt: latestCmd.executedAt,
         }
       : null,
@@ -123,14 +170,7 @@ export async function getClientSubscription(req: Request, res: Response): Promis
       remoteCommands: {
         orderBy: { id: 'desc' as const },
         take: 1,
-        select: {
-          id: true,
-          commandType: true,
-          status: true,
-          errorMessage: true,
-          createdAt: true,
-          executedAt: true,
-        },
+        select: latestCommandSelect,
       },
     };
 
@@ -157,9 +197,11 @@ export async function getClientSubscription(req: Request, res: Response): Promis
       }
     }
 
+    const syncTimestamps = await fetchSubscriptionSyncTimestamps(subscription.id);
+
     res.status(200).json({
       status: 'ok',
-      data: formatSubscriptionResponse(subscription),
+      data: formatSubscriptionResponse(subscription, syncTimestamps),
     });
   } catch (error) {
     handleControllerError(res, error);
@@ -390,14 +432,7 @@ export async function updateClientSubscription(req: Request, res: Response): Pro
           remoteCommands: {
             orderBy: { id: 'desc' },
             take: 1,
-            select: {
-              id: true,
-              commandType: true,
-              status: true,
-              errorMessage: true,
-              createdAt: true,
-              executedAt: true,
-            },
+            select: latestCommandSelect,
           },
         },
       });
@@ -418,14 +453,7 @@ export async function updateClientSubscription(req: Request, res: Response): Pro
             remoteCommands: {
               orderBy: { id: 'desc' },
               take: 1,
-              select: {
-                id: true,
-                commandType: true,
-                status: true,
-                errorMessage: true,
-                createdAt: true,
-                executedAt: true,
-              },
+              select: latestCommandSelect,
             },
           },
         });
@@ -435,9 +463,11 @@ export async function updateClientSubscription(req: Request, res: Response): Pro
       }
     }
 
+    const syncTimestamps = await fetchSubscriptionSyncTimestamps(updated.id);
+
     res.status(200).json({
       status: 'ok',
-      data: formatSubscriptionResponse(updated),
+      data: formatSubscriptionResponse(updated, syncTimestamps),
     });
   } catch (error) {
     handleControllerError(res, error);

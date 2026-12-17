@@ -58,6 +58,19 @@ function formatDate(value?: string | null, fallback = '—'): string {
   });
 }
 
+function formatDateTime(value?: string | null, fallback = '—'): string {
+  if (!value) return fallback;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  return parsed.toLocaleString('ar-LY', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPageProps) {
   const { toast } = useToast();
 
@@ -688,8 +701,20 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
                   </div>
                   <div className="flex items-center justify-between gap-4 py-2.5">
                     <dt className="text-muted-foreground">آخر تحقق سحابي</dt>
-                    <dd className="text-foreground">
-                      {formatDate(subscription.lastVerifiedAt, 'لم يتم التحقق بعد')}
+                    <dd className="text-foreground tabular-nums">
+                      {formatDateTime(subscription.lastVerifiedAt, 'لم يتم التحقق بعد')}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-4 py-2.5">
+                    <dt className="text-muted-foreground">آخر استلام أمر من العميل</dt>
+                    <dd className="text-foreground tabular-nums">
+                      {formatDateTime(subscription.lastCommandReceivedAt, 'لم يستلم أمراً بعد')}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-4 py-2.5">
+                    <dt className="text-muted-foreground">آخر مزامنة مع العميل</dt>
+                    <dd className="text-foreground tabular-nums">
+                      {formatDateTime(subscription.lastSyncedAt, 'لم تتم المزامنة بعد')}
                     </dd>
                   </div>
                 </dl>
