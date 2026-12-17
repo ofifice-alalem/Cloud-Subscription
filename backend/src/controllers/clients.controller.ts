@@ -5,6 +5,7 @@ import {
   enqueueKillSwitchCommand,
   enqueueSyncPackageCommand,
 } from '../services/remote-commands.service';
+import { wakeLocalClient } from '../services/client-wake.service';
 import { processExpiredSubscriptions } from '../services/subscription-expiration.service';
 import {
   parseClientId,
@@ -112,7 +113,7 @@ export async function updateClient(req: Request, res: Response): Promise<void> {
   }
 
   try {
-    const client = await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       const existing = await tx.client.findUnique({ where: { id } });
       if (!existing) {
         return null;
@@ -123,10 +124,13 @@ export async function updateClient(req: Request, res: Response): Promise<void> {
         data: validation.data,
       });
 
+      let wakeTarget: { domain: string; bindingStatus: string } | null = null;
+
       if (existing.status === 'active' && updated.status === 'suspended') {
         const sub = await tx.subscription.findUnique({ where: { clientId: id } });
         if (sub) {
           await enqueueKillSwitchCommand(tx, sub, 'Client suspended', 'client.suspended');
+          wakeTarget = { domain: sub.domain, bindingStatus: sub.bindingStatus };
         }
       } else if (existing.status === 'suspended' && updated.status === 'active') {
         const sub = await tx.subscription.findUnique({
@@ -135,13 +139,14 @@ export async function updateClient(req: Request, res: Response): Promise<void> {
         });
         if (sub && sub.status === 'active') {
           await enqueueSyncPackageCommand(tx, sub, sub.package, 'client.reactivated');
+          wakeTarget = { domain: sub.domain, bindingStatus: sub.bindingStatus };
         }
       }
 
-      return updated;
+      return { updated, wakeTarget };
     });
 
-    if (!client) {
+    if (!result) {
       res.status(404).json({
         status: 'error',
         message: 'Client not found',
@@ -149,9 +154,15 @@ export async function updateClient(req: Request, res: Response): Promise<void> {
       return;
     }
 
+    if (result.wakeTarget) {
+      await wakeLocalClient(result.wakeTarget.domain, {
+        bindingStatus: result.wakeTarget.bindingStatus,
+      });
+    }
+
     res.status(200).json({
       status: 'ok',
-      data: client,
+      data: result.updated,
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {

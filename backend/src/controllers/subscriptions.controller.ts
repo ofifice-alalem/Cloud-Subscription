@@ -5,6 +5,7 @@ import {
   enqueueKillSwitchCommand,
   enqueueSyncPackageCommand,
 } from '../services/remote-commands.service';
+import { wakeLocalClient } from '../services/client-wake.service';
 import { expireSubscriptionIfOverdue } from '../services/subscription-expiration.service';
 import { parseClientId } from '../validators/client.validator';
 import {
@@ -250,7 +251,7 @@ export async function updateClientSubscription(req: Request, res: Response): Pro
   }
 
   try {
-    const updated = await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       const client = await tx.client.findUnique({ where: { id: clientId } });
       if (!client) {
         throw new HttpError(404, 'Client not found');
@@ -355,6 +356,8 @@ export async function updateClientSubscription(req: Request, res: Response): Pro
       const statusChangedOther =
         existing.status !== refreshed.status && refreshed.status !== 'suspended';
 
+      let commandEnqueued = false;
+
       if (statusChangedToSuspended) {
         await enqueueKillSwitchCommand(
           tx,
@@ -362,6 +365,7 @@ export async function updateClientSubscription(req: Request, res: Response): Pro
           'Subscription suspended',
           'subscription.suspended'
         );
+        commandEnqueued = true;
       } else if (
         statusChangedOther ||
         lanChanged ||
@@ -376,9 +380,10 @@ export async function updateClientSubscription(req: Request, res: Response): Pro
           refreshed.package,
           statusChangedOther ? `subscription.${refreshed.status}` : 'subscription.updated'
         );
+        commandEnqueued = true;
       }
 
-      return tx.subscription.findUniqueOrThrow({
+      const subscription = await tx.subscription.findUniqueOrThrow({
         where: { id: refreshed.id },
         include: {
           package: true,
@@ -396,7 +401,39 @@ export async function updateClientSubscription(req: Request, res: Response): Pro
           },
         },
       });
+
+      return { subscription, commandEnqueued };
     });
+
+    let updated = result.subscription;
+    if (result.commandEnqueued) {
+      const wake = await wakeLocalClient(updated.domain, {
+        bindingStatus: updated.bindingStatus,
+      });
+      if (wake.attempted && wake.ok) {
+        const refreshedAfterWake = await prisma.subscription.findUnique({
+          where: { id: updated.id },
+          include: {
+            package: true,
+            remoteCommands: {
+              orderBy: { id: 'desc' },
+              take: 1,
+              select: {
+                id: true,
+                commandType: true,
+                status: true,
+                errorMessage: true,
+                createdAt: true,
+                executedAt: true,
+              },
+            },
+          },
+        });
+        if (refreshedAfterWake) {
+          updated = refreshedAfterWake;
+        }
+      }
+    }
 
     res.status(200).json({
       status: 'ok',
@@ -431,7 +468,7 @@ export async function triggerManualKillSwitch(req: Request, res: Response): Prom
   }
 
   try {
-    const created = await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       const client = await tx.client.findUnique({ where: { id: clientId } });
       if (!client) {
         throw new HttpError(404, 'Client not found');
@@ -439,7 +476,14 @@ export async function triggerManualKillSwitch(req: Request, res: Response): Prom
 
       const subscription = await tx.subscription.findUnique({
         where: { clientId },
-        select: { id: true, clientId: true, packageId: true, status: true },
+        select: {
+          id: true,
+          clientId: true,
+          packageId: true,
+          status: true,
+          domain: true,
+          bindingStatus: true,
+        },
       });
       if (!subscription) {
         throw new HttpError(404, 'Subscription not found');
@@ -498,8 +542,32 @@ export async function triggerManualKillSwitch(req: Request, res: Response): Prom
         });
       }
 
-      return enqueueKillSwitchCommand(tx, subscription, reason, 'manual.kill_switch');
+      const command = await enqueueKillSwitchCommand(
+        tx,
+        subscription,
+        reason,
+        'manual.kill_switch'
+      );
+
+      return {
+        command,
+        domain: subscription.domain,
+        bindingStatus: subscription.bindingStatus,
+      };
     });
+
+    let created = result.command;
+    const wake = await wakeLocalClient(result.domain, {
+      bindingStatus: result.bindingStatus,
+    });
+    if (wake.attempted && wake.ok) {
+      const refreshedCmd = await prisma.remoteCommand.findUnique({
+        where: { id: created.id },
+      });
+      if (refreshedCmd) {
+        created = refreshedCmd;
+      }
+    }
 
     res.status(201).json({
       status: 'ok',

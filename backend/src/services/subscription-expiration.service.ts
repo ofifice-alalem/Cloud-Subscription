@@ -1,4 +1,5 @@
 import { prisma } from '../config/database';
+import { notifyLocalClientWake } from './client-wake.service';
 import { enqueueSyncPackageCommand } from './remote-commands.service';
 
 export interface ExpirationRunResult {
@@ -10,7 +11,7 @@ export async function expireSubscriptionIfOverdue(
   subscriptionId: number,
   now = new Date()
 ): Promise<boolean> {
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const claimed = await tx.subscription.updateMany({
       where: {
         id: subscriptionId,
@@ -26,7 +27,7 @@ export async function expireSubscriptionIfOverdue(
     });
 
     if (claimed.count !== 1) {
-      return false;
+      return null;
     }
 
     const updated = await tx.subscription.findUnique({
@@ -35,7 +36,7 @@ export async function expireSubscriptionIfOverdue(
     });
 
     if (!updated) {
-      return false;
+      return null;
     }
 
     await tx.subscriptionLog.create({
@@ -54,8 +55,18 @@ export async function expireSubscriptionIfOverdue(
     });
 
     await enqueueSyncPackageCommand(tx, updated, updated.package, 'subscription.expired');
-    return true;
+    return {
+      domain: updated.domain,
+      bindingStatus: updated.bindingStatus,
+    };
   });
+
+  if (!result) {
+    return false;
+  }
+
+  notifyLocalClientWake(result.domain, { bindingStatus: result.bindingStatus });
+  return true;
 }
 
 /**

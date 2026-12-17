@@ -95,9 +95,17 @@ export async function syncSubscription(req: Request, res: Response): Promise<voi
       serverTime,
       nextCheckAt,
       data: {
+        client: {
+          id: ctx.client.id,
+          name: ctx.client.name,
+          phone: ctx.client.phone,
+          email: ctx.client.email,
+          status: ctx.client.status,
+        },
         subscription: {
           id: ctx.subscription.id,
           clientId: ctx.subscription.clientId,
+          packageName: ctx.package.name,
           status: ctx.subscription.status,
           bindingStatus: ctx.subscription.bindingStatus,
           startsAt: ctx.subscription.startsAt.toISOString(),
