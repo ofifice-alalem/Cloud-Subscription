@@ -197,22 +197,30 @@ export function ClientDetailsDrawer({
           </section>
         </div>
 
-        <DrawerFooter className="mt-0 shrink-0 border-t border-border px-6 py-4">
-          {onEdit && (
+        <DrawerFooter className="mt-0 shrink-0 border-t border-border px-6 py-4 sm:flex-col">
+          <div className={onEdit ? 'grid w-full grid-cols-2 gap-3' : 'grid w-full grid-cols-1'}>
+            {onEdit && (
+              <Button
+                type="button"
+                className="w-full"
+                onClick={() => {
+                  onOpenChange(false);
+                  onEdit(client);
+                }}
+              >
+                <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
+                <span>تعديل بيانات العميل</span>
+              </Button>
+            )}
             <Button
               type="button"
-              onClick={() => {
-                onOpenChange(false);
-                onEdit(client);
-              }}
+              variant="outline"
+              className="w-full"
+              onClick={() => onOpenChange(false)}
             >
-              <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
-              <span>تعديل بيانات العميل</span>
+              إغلاق
             </Button>
-          )}
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            إغلاق
-          </Button>
+          </div>
         </DrawerFooter>
       </DrawerContent>
     </Drawer>

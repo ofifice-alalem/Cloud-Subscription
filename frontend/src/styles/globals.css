@@ -134,22 +134,22 @@
     --radius-window: 0px;
   }
 
-  /* MIRAGE / Retro Cyberpunk — Dark Obsidian Mode */
+  /* MIRAGE / Retro Cyberpunk — Dark Obsidian Mode (slightly lifted for clarity) */
   .dark {
-    --background: 218 29% 5%;
-    --shell: 218 29% 5%;
+    --background: 218 28% 8%;
+    --shell: 218 28% 8%;
     --foreground: 216 45% 97%;
 
-    --card: 216 33% 8%;
+    --card: 216 28% 11%;
     --card-foreground: 216 45% 97%;
 
-    --popover: 216 33% 9%;
+    --popover: 216 28% 12%;
     --popover-foreground: 216 45% 97%;
 
-    /* Electric Hot Magenta with dark plum-black contrast text */
+    /* Electric Hot Magenta with crisp white text */
     --primary: 334 100% 54%;
     --primary-hover: 334 100% 59%;
-    --primary-foreground: 334 69% 5%;
+    --primary-foreground: 0 0% 100%;
     --primary-subtle: 334 72% 16%;
     --primary-subtle-foreground: 336 86% 76%;
     --primary-border: 336 56% 39%;
@@ -187,28 +187,28 @@
     --info-subtle-foreground: 200 90% 72%;
     --info-border: 200 68% 36%;
 
-    --border: 215 18% 22%;
-    --input: 215 18% 26%;
+    --border: 215 18% 25%;
+    --input: 215 18% 29%;
     --ring: 334 100% 54%;
-    --overlay: 224 50% 3%;
+    --overlay: 224 45% 4%;
 
-    --sidebar-background: 218 29% 5%;
+    --sidebar-background: 218 28% 8%;
     --sidebar-foreground: 213 32% 88%;
     --sidebar-primary: 334 100% 54%;
-    --sidebar-primary-foreground: 334 69% 5%;
-    --sidebar-accent: 215 26% 12%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 215 24% 15%;
     --sidebar-accent-foreground: 216 45% 97%;
-    --sidebar-border: 215 18% 19%;
+    --sidebar-border: 215 18% 22%;
     --sidebar-ring: 334 100% 54%;
 
     /* Seamless full-page atmospheric canvas wash (Dark) */
     --canvas-glow:
-      radial-gradient(ellipse 60% 42% at 8% 8%, rgba(24, 68, 98, 0.56) 0%, transparent 72%),
-      radial-gradient(ellipse 46% 34% at 92% 18%, rgba(125, 34, 70, 0.24) 0%, transparent 72%),
-      radial-gradient(ellipse 52% 36% at 14% 58%, rgba(24, 64, 92, 0.36) 0%, transparent 72%),
-      radial-gradient(ellipse 48% 34% at 88% 86%, rgba(125, 34, 70, 0.22) 0%, transparent 72%),
-      linear-gradient(180deg, #10151d 0%, #0a0d12 40%, #0a0d12 100%);
-    --card-sheen: 216 33% 10%;
+      radial-gradient(ellipse 60% 42% at 8% 8%, rgba(28, 78, 112, 0.52) 0%, transparent 72%),
+      radial-gradient(ellipse 46% 34% at 92% 18%, rgba(138, 38, 78, 0.24) 0%, transparent 72%),
+      radial-gradient(ellipse 52% 36% at 14% 58%, rgba(28, 72, 104, 0.36) 0%, transparent 72%),
+      radial-gradient(ellipse 48% 34% at 88% 86%, rgba(138, 38, 78, 0.22) 0%, transparent 72%),
+      linear-gradient(180deg, #161e2a 0%, #0f141c 42%, #0f141c 100%);
+    --card-sheen: 216 28% 13%;
 
     /* Subtle table row gradient wash (Left -> Right in Dark) */
     --table-row-alt: linear-gradient(

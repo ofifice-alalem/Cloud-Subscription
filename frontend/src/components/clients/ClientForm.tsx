@@ -175,15 +175,27 @@ export function ClientForm({
         />
       </FormField>
 
-      <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+      <div
+        className={
+          onCancel
+            ? 'grid grid-cols-2 gap-3 border-t border-border pt-4'
+            : 'grid grid-cols-1 border-t border-border pt-4'
+        }
+      >
+        <Button type="submit" isLoading={isSubmitting} className="w-full">
+          {submitLabel}
+        </Button>
         {onCancel && (
-          <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onCancel}
+            disabled={isSubmitting}
+            className="w-full"
+          >
             إلغاء
           </Button>
         )}
-        <Button type="submit" isLoading={isSubmitting}>
-          {submitLabel}
-        </Button>
       </div>
     </form>
   );

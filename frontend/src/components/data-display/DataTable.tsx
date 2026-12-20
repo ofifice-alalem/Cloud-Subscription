@@ -47,7 +47,7 @@ export function DataTable<T>({
   }
 
   return (
-    <div className={cn('overflow-hidden rounded-control border border-border bg-transparent', className)}>
+    <div className={cn('overflow-hidden rounded-control border border-border bg-transparent p-3 sm:p-4', className)}>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-sm">
           <thead className="border-b border-border bg-transparent">

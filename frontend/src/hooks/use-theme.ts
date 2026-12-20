@@ -61,13 +61,13 @@ export function useTheme() {
       const palette = generateAccentPalette(accentColor, isDark);
       root.style.setProperty('--primary', palette.primary);
       root.style.setProperty('--primary-hover', palette.primaryHover);
-      root.style.setProperty('--primary-foreground', isDark ? '334 69% 5%' : '0 0% 100%');
+      root.style.setProperty('--primary-foreground', '0 0% 100%');
       root.style.setProperty('--primary-subtle', palette.primarySubtle);
       root.style.setProperty('--primary-subtle-foreground', palette.primarySubtleForeground);
       root.style.setProperty('--primary-border', palette.primaryBorder);
       root.style.setProperty('--ring', palette.primary);
       root.style.setProperty('--sidebar-primary', palette.primary);
-      root.style.setProperty('--sidebar-primary-foreground', isDark ? '334 69% 5%' : '0 0% 100%');
+      root.style.setProperty('--sidebar-primary-foreground', '0 0% 100%');
       root.style.setProperty('--sidebar-ring', palette.primary);
       root.style.setProperty('--chart-1', palette.chart1);
       root.style.setProperty('--chart-2', palette.chart2);
