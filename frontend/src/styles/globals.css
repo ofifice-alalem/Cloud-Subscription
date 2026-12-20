@@ -384,14 +384,19 @@
 
   .glass-popover {
     border-radius: var(--radius-control);
-    @apply border border-border bg-popover text-popover-foreground;
+    @apply border border-border text-popover-foreground;
+    background-color: hsl(var(--background));
+    background-image: var(--canvas-glow);
+    background-repeat: no-repeat;
     box-shadow: 0 16px 36px -12px rgba(15, 23, 42, 0.16);
   }
 
   .dark .glass-popover {
     border-color: hsl(var(--border));
-    background-color: hsl(var(--popover));
-    box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.7);
+    background-color: hsl(var(--background));
+    background-image: var(--canvas-glow);
+    background-repeat: no-repeat;
+    box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.72);
   }
 
   .glass-modal {

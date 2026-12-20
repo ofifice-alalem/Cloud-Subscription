@@ -100,11 +100,11 @@ export function Header({
             <button
               type="button"
               aria-label="الإشعارات"
-              className="relative inline-flex h-9 w-9 items-center justify-center rounded-md border border-transparent text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="relative inline-flex h-9 w-9 items-center justify-center rounded-control border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Bell className="h-4 w-4" />
               {unreadCount > 0 && (
-                <span className="absolute end-2 top-2 flex h-2 w-2 rounded-full bg-primary" />
+                <span className="absolute end-2 top-2 flex h-2 w-2 rounded-badge bg-primary" />
               )}
             </button>
           </DropdownMenuTrigger>
@@ -131,13 +131,19 @@ export function Header({
                     className="flex items-start gap-3 rounded-control px-2.5 py-2.5"
                   >
                     <span
-                      className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
-                        n.unread ? 'bg-primary' : 'bg-muted-foreground/30'
+                      className={`mt-1.5 h-2 w-2 shrink-0 rounded-badge ${
+                        n.unread
+                          ? 'bg-primary group-hover:bg-primary-foreground group-focus:bg-primary-foreground'
+                          : 'bg-muted-foreground/30 group-hover:bg-primary-foreground/60 group-focus:bg-primary-foreground/60'
                       }`}
                     />
                     <div className="min-w-0 flex-1 space-y-0.5">
-                      <p className="text-[13px] font-semibold leading-snug text-foreground">{n.title}</p>
-                      <p className="text-xs text-muted-foreground">{n.time}</p>
+                      <p className="text-[13px] font-semibold leading-snug text-foreground group-hover:text-primary-foreground group-focus:text-primary-foreground">
+                        {n.title}
+                      </p>
+                      <p className="text-xs text-muted-foreground group-hover:text-primary-foreground/80 group-focus:text-primary-foreground/80">
+                        {n.time}
+                      </p>
                     </div>
                   </DropdownMenuItem>
                 ))}
@@ -151,9 +157,9 @@ export function Header({
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="flex items-center gap-2.5 rounded-md border bg-card/80 px-2.5 py-1.5 text-start transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex items-center gap-2.5 rounded-control border border-border bg-transparent px-2.5 py-1.5 text-start transition-colors hover:border-primary/60 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+              <div className="flex h-7 w-7 items-center justify-center rounded-control bg-primary text-xs font-bold text-primary-foreground">
                 {userName.slice(0, 1)}
               </div>
               <div className="hidden text-start sm:block">
@@ -164,8 +170,8 @@ export function Header({
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-60 p-2">
-            <div className="flex items-center gap-3 px-2.5 py-2">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
+            <div className="flex items-center gap-3 px-2.5 py-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-primary text-sm font-bold text-primary-foreground">
                 {userName.slice(0, 1)}
               </div>
               <div className="min-w-0">
@@ -175,19 +181,25 @@ export function Header({
             </div>
             <DropdownMenuSeparator className="my-1.5 bg-border/60" />
             <div className="space-y-0.5">
-              <DropdownMenuItem onClick={() => onProfileAction?.('profile')} className="rounded-control px-2.5 py-2">
-                <User className="h-4 w-4 text-muted-foreground" />
+              <DropdownMenuItem
+                onClick={() => onProfileAction?.('profile')}
+                className="rounded-control px-2.5 py-2"
+              >
+                <User className="h-4 w-4 text-muted-foreground group-hover:text-primary-foreground group-focus:text-primary-foreground" />
                 <span>الملف الشخصي</span>
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => onProfileAction?.('settings')} className="rounded-control px-2.5 py-2">
-                <Settings className="h-4 w-4 text-muted-foreground" />
+              <DropdownMenuItem
+                onClick={() => onProfileAction?.('settings')}
+                className="rounded-control px-2.5 py-2"
+              >
+                <Settings className="h-4 w-4 text-muted-foreground group-hover:text-primary-foreground group-focus:text-primary-foreground" />
                 <span>إعدادات النظام</span>
               </DropdownMenuItem>
             </div>
             <DropdownMenuSeparator className="my-1.5 bg-border/60" />
             <DropdownMenuItem
               onClick={() => onProfileAction?.('logout')}
-              className="rounded-control px-2.5 py-2 text-destructive focus:bg-destructive-subtle focus:text-destructive-subtle-foreground"
+              className="rounded-control px-2.5 py-2 text-[hsl(var(--status-error))] hover:bg-destructive hover:text-destructive-foreground focus:bg-destructive focus:text-destructive-foreground"
             >
               <LogOut className="h-4 w-4" />
               <span>تسجيل الخروج</span>

@@ -1,5 +1,6 @@
 import { AlertTriangle, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import {
   Dialog,
   DialogContent,
@@ -34,39 +35,55 @@ export function ConfirmationDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm">
-        <div className="flex flex-col items-start gap-4">
-          <div
-            className={`flex h-11 w-11 items-center justify-center rounded-full ${
-              isDestructive
-                ? 'bg-destructive-subtle text-destructive'
-                : 'bg-primary-subtle text-primary'
-            }`}
-          >
-            {isDestructive ? (
-              <AlertTriangle className="h-5 w-5" />
-            ) : (
-              <Info className="h-5 w-5" />
-            )}
-          </div>
-          <DialogHeader className="pe-0">
-            <DialogTitle>{title}</DialogTitle>
-            <DialogDescription>{description}</DialogDescription>
-          </DialogHeader>
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            {cancelLabel}
-          </Button>
+      <DialogContent
+        className={cn(
+          'max-w-md',
+          isDestructive && 'border-t-destructive'
+        )}
+      >
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-3 text-base font-bold">
+            <span
+              className={cn(
+                'flex h-9 w-9 shrink-0 items-center justify-center rounded-control border',
+                isDestructive
+                  ? 'border-destructive/40 bg-destructive-subtle text-[hsl(var(--status-error))]'
+                  : 'border-primary/40 bg-primary-subtle text-primary'
+              )}
+            >
+              {isDestructive ? (
+                <AlertTriangle className="h-4 w-4" strokeWidth={1.9} />
+              ) : (
+                <Info className="h-4 w-4" strokeWidth={1.9} />
+              )}
+            </span>
+            <span>{title}</span>
+          </DialogTitle>
+        </DialogHeader>
+
+        <DialogDescription className="text-sm leading-relaxed text-muted-foreground">
+          {description}
+        </DialogDescription>
+
+        <DialogFooter className="grid grid-cols-12 gap-3 border-t border-border pt-5 sm:justify-stretch">
           <Button
             type="button"
             variant={isDestructive ? 'destructive' : 'default'}
+            className="col-span-8 h-12 text-sm font-semibold"
             onClick={() => {
               onConfirm();
               onOpenChange(false);
             }}
           >
             {confirmLabel}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="col-span-4 h-12 text-sm font-medium"
+            onClick={() => onOpenChange(false)}
+          >
+            {cancelLabel}
           </Button>
         </DialogFooter>
       </DialogContent>
