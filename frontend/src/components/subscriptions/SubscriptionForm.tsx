@@ -157,18 +157,7 @@ export function SubscriptionForm({
       )}
 
       {/* General Information */}
-      <section className="space-y-5 border-t border-border pt-7">
-        <div className="space-y-1">
-          <p className="text-start">
-            <span
-              dir="ltr"
-              className="inline-block font-mono text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground"
-            >
-              GENERAL INFORMATION
-            </span>
-          </p>
-          <h3 className="text-base font-semibold text-foreground">المعلومات العامة</h3>
-        </div>
+      <section className="space-y-5">
 
         <FormField
           id="subscription-client-search"
@@ -250,7 +239,7 @@ export function SubscriptionForm({
           )}
         </FormField>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className={cn('grid gap-4', mode === 'create' && 'sm:grid-cols-2')}>
           <FormField
             id="subscription-domain"
             label="الدومين"
@@ -277,11 +266,11 @@ export function SubscriptionForm({
             required
             error={errors.activationCode ?? serverErrors?.activationCode}
           >
-            <div className="flex items-center gap-2">
+            <div className="flex flex-nowrap items-center gap-2">
               <Input
                 id="subscription-activation-code"
                 dir="ltr"
-                className="flex-1 text-end font-mono"
+                className="min-w-0 flex-1 text-end font-mono"
                 value={values.activationCode}
                 onChange={(e) => {
                   setValues((prev) => ({ ...prev, activationCode: e.target.value }));
@@ -296,6 +285,7 @@ export function SubscriptionForm({
                 type="button"
                 variant="outline"
                 size="sm"
+                className="h-10 shrink-0 px-3"
                 disabled={isSubmitting}
                 onClick={() => {
                   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -317,8 +307,9 @@ export function SubscriptionForm({
               </Button>
               <Button
                 type="button"
-                variant="ghost"
-                size="sm"
+                variant="outline"
+                size="icon"
+                className="h-10 w-10 shrink-0"
                 disabled={isSubmitting || !values.activationCode.trim()}
                 onClick={() => {
                   if (typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -503,7 +494,7 @@ export function SubscriptionForm({
           />
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className={cn('grid gap-4', mode === 'create' && 'sm:grid-cols-2')}>
           <FormField
             id="subscription-expires-at"
             label="تاريخ الانتهاء (لخدمة WAN)"
