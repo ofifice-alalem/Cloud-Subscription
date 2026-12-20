@@ -1,0 +1,136 @@
+/* Scoped design tokens extracted from the Retro Cyberpunk / MIRAGE visual specification.
+   Flat editorial obsidian layout with subtle contrast lift — zero box soup, zero grid slop. */
+.rc-cyber-preview {
+  --rc-bg-void: #0a0d12;
+  --rc-bg-charcoal: #10151d;
+  --rc-bg-panel: #0e141c;
+  --rc-bg-ambient-cyan: rgba(24, 58, 84, 0.55);
+
+  --rc-magenta: #ff167b;
+  --rc-magenta-bright: #ff2e88;
+  --rc-magenta-border: #9a2c58;
+  --rc-magenta-text: #ea6598;
+  --rc-magenta-tint: rgba(255, 22, 123, 0.12);
+  --rc-cyan: #2ab4f5;
+  --rc-cyan-tint: rgba(42, 180, 245, 0.12);
+
+  --rc-text-primary: #f7f9fc;
+  --rc-text-display: #e6edf5;
+  --rc-text-secondary: #e2e9f2;
+  --rc-text-muted: #b0bcc9;
+  --rc-text-subtle: #8896a6;
+  --rc-text-on-accent: #16040c;
+
+  --rc-divider: rgba(255, 255, 255, 0.17);
+  --rc-divider-strong: rgba(255, 255, 255, 0.28);
+
+  --rc-magenta-glow: 0 0 24px rgba(255, 22, 123, 0.36);
+  --rc-cyan-glow: 0 0 18px rgba(42, 180, 245, 0.26);
+
+  background-color: var(--rc-bg-void);
+  background-image:
+    radial-gradient(ellipse 62% 50% at 14% 20%, var(--rc-bg-ambient-cyan) 0%, transparent 70%),
+    radial-gradient(ellipse 46% 36% at 88% 76%, rgba(125, 34, 70, 0.2) 0%, transparent 72%),
+    linear-gradient(180deg, var(--rc-bg-charcoal) 0%, var(--rc-bg-void) 44%, var(--rc-bg-void) 100%);
+  color: var(--rc-text-primary);
+  min-height: 100vh;
+}
+
+.rc-cyber-watermark {
+  color: var(--rc-text-display);
+  opacity: 0.085;
+  font-weight: 200;
+  line-height: 0.85;
+  letter-spacing: 0.06em;
+  user-select: none;
+  pointer-events: none;
+}
+
+.rc-cyber-primary-btn {
+  background-color: var(--rc-magenta);
+  color: var(--rc-text-on-accent);
+  border-radius: 0;
+  transition: background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.rc-cyber-primary-btn:hover {
+  background-color: var(--rc-magenta-bright);
+  box-shadow: var(--rc-magenta-glow);
+}
+
+.rc-cyber-outline-btn {
+  background-color: transparent;
+  color: var(--rc-magenta-text);
+  border: 1px solid var(--rc-magenta-border);
+  border-radius: 0;
+  transition: border-color 180ms ease, color 180ms ease, background-color 180ms ease;
+}
+
+.rc-cyber-outline-btn:hover {
+  border-color: var(--rc-magenta);
+  color: var(--rc-text-primary);
+  background-color: var(--rc-magenta-tint);
+}
+
+.rc-cyber-hairline {
+  border-color: var(--rc-divider);
+}
+
+.rc-cyber-terminal {
+  background-color: var(--rc-bg-panel);
+  border: 1px solid var(--rc-divider);
+}
+
+.rc-cyber-node-done {
+  background-color: var(--rc-bg-void);
+  border: 1px solid var(--rc-cyan);
+  color: var(--rc-cyan);
+  box-shadow: var(--rc-cyan-glow);
+}
+
+.rc-cyber-node-active {
+  background-color: var(--rc-magenta);
+  border: 1px solid var(--rc-magenta);
+  color: var(--rc-text-on-accent);
+  box-shadow: var(--rc-magenta-glow);
+}
+
+.rc-cyber-node-pending {
+  background-color: var(--rc-bg-void);
+  border: 1px solid var(--rc-divider-strong);
+  color: var(--rc-text-subtle);
+}
+
+.rc-cyber-status-pill {
+  border: 1px solid var(--rc-magenta-border);
+  background-color: var(--rc-magenta-tint);
+  color: var(--rc-magenta-bright);
+  border-radius: 0;
+}
+
+.rc-cyber-cyan-tag {
+  border: 1px solid rgba(42, 180, 245, 0.45);
+  background-color: var(--rc-cyan-tint);
+  color: var(--rc-cyan);
+  border-radius: 0;
+}
+
+.rc-cyber-row:hover {
+  background-color: rgba(255, 255, 255, 0.04);
+}
+
+.rc-cyber-muted {
+  color: var(--rc-text-muted);
+}
+
+.rc-cyber-subtle {
+  color: var(--rc-text-subtle);
+}
+
+.rc-cyber-secondary {
+  color: var(--rc-text-secondary);
+}
+
+.rc-cyber-primary-text {
+  color: var(--rc-text-primary);
+}
