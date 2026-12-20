@@ -1,3 +1,12 @@
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  Info,
+  MinusCircle,
+  XCircle,
+  type LucideIcon,
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export type StatusType = 'active' | 'pending' | 'inactive' | 'warning' | 'error' | 'info';
@@ -7,35 +16,77 @@ const statusConfig: Record<
   {
     textClass: string;
     dotClass: string;
+    icon: LucideIcon;
     defaultLabel: string;
   }
 > = {
-  active: { textClass: 'text-success', dotClass: 'bg-success', defaultLabel: 'نشط' },
-  pending: { textClass: 'text-warning', dotClass: 'bg-warning', defaultLabel: 'قيد المراجعة' },
-  inactive: { textClass: 'text-muted-foreground', dotClass: 'bg-muted-foreground/60', defaultLabel: 'غير نشط' },
-  warning: { textClass: 'text-warning', dotClass: 'bg-warning', defaultLabel: 'تنبيه' },
-  error: { textClass: 'text-destructive', dotClass: 'bg-destructive', defaultLabel: 'متوقف' },
-  info: { textClass: 'text-info', dotClass: 'bg-info', defaultLabel: 'معلومة' },
+  active: {
+    textClass: 'text-[hsl(var(--status-active))]',
+    dotClass: 'bg-[hsl(var(--status-active))]',
+    icon: CheckCircle2,
+    defaultLabel: 'نشط',
+  },
+  pending: {
+    textClass: 'text-[hsl(var(--status-warning))]',
+    dotClass: 'bg-[hsl(var(--status-warning))]',
+    icon: Clock,
+    defaultLabel: 'قيد المراجعة',
+  },
+  inactive: {
+    textClass: 'text-muted-foreground',
+    dotClass: 'bg-muted-foreground',
+    icon: MinusCircle,
+    defaultLabel: 'غير نشط',
+  },
+  warning: {
+    textClass: 'text-[hsl(var(--status-warning))]',
+    dotClass: 'bg-[hsl(var(--status-warning))]',
+    icon: AlertTriangle,
+    defaultLabel: 'تنبيه',
+  },
+  error: {
+    textClass: 'text-[hsl(var(--status-error))]',
+    dotClass: 'bg-[hsl(var(--status-error))]',
+    icon: XCircle,
+    defaultLabel: 'متوقف',
+  },
+  info: {
+    textClass: 'text-[hsl(var(--status-info))]',
+    dotClass: 'bg-[hsl(var(--status-info))]',
+    icon: Info,
+    defaultLabel: 'معلومة',
+  },
 };
 
 export interface StatusBadgeProps {
   status: StatusType;
   label?: string;
   showDot?: boolean;
+  showIcon?: boolean;
   className?: string;
 }
 
-export function StatusBadge({ status, label, showDot = true, className }: StatusBadgeProps) {
+export function StatusBadge({
+  status,
+  label,
+  showDot = false,
+  showIcon = true,
+  className,
+}: StatusBadgeProps) {
   const config = statusConfig[status];
+  const Icon = config.icon;
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-2 whitespace-nowrap text-xs font-semibold tracking-[0.02em]',
+        'inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-bold leading-none',
         config.textClass,
         className
       )}
     >
-      {showDot && <span aria-hidden="true" className={cn('h-1.5 w-1.5 shrink-0', config.dotClass)} />}
+      {showIcon && <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />}
+      {!showIcon && showDot && (
+        <span aria-hidden="true" className={cn('h-1.5 w-1.5 shrink-0', config.dotClass)} />
+      )}
       <span>{label ?? config.defaultLabel}</span>
     </span>
   );

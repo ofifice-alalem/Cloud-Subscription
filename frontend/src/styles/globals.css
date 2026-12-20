@@ -61,6 +61,12 @@
     --info-subtle-foreground: 201 95% 28%;
     --info-border: 201 66% 72%;
 
+    /* Strong text-only status ink (high contrast, unboxed) */
+    --status-active: 152 78% 28%;
+    --status-warning: 30 95% 36%;
+    --status-info: 201 98% 34%;
+    --status-error: 0 82% 44%;
+
     /* Hairline Borders & Focus */
     --border: 215 24% 82%;
     --input: 215 24% 78%;
@@ -189,6 +195,12 @@
     --info-subtle: 202 68% 14%;
     --info-subtle-foreground: 200 90% 72%;
     --info-border: 200 68% 36%;
+
+    /* Strong text-only status ink (high contrast, unboxed) */
+    --status-active: 152 78% 52%;
+    --status-warning: 38 96% 58%;
+    --status-info: 198 96% 60%;
+    --status-error: 0 88% 64%;
 
     --border: 215 18% 25%;
     --input: 215 18% 29%;

@@ -1,15 +1,11 @@
 import * as React from 'react';
 import {
   AlertTriangle,
-  CheckCircle2,
-  Clock,
   Eye,
   RefreshCw,
   Search,
   Terminal,
-  XCircle,
 } from 'lucide-react';
-import { ContentCard, StatCard } from '@/components/cards';
 import {
   DataTable,
   EmptyState,
@@ -27,9 +23,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/forms';
-import { AppLayout, PageHeader } from '@/components/layout';
+import { AppLayout } from '@/components/layout';
 import { RemoteCommandDetailsDrawer } from '@/components/remote-commands';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { useToast } from '@/hooks/use-toast';
@@ -64,10 +59,12 @@ const commandTypeLabels: Record<RemoteCommandType, string> = {
 function formatDate(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat('ar-LY', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(date);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${year}/${month}/${day} · ${hours}:${minutes}`;
 }
 
 export function RemoteCommandsPage() {
@@ -215,23 +212,43 @@ export function RemoteCommandsPage() {
     {
       key: 'id',
       header: 'رقم الأمر',
-      cell: (row) => <span className="font-mono text-xs font-semibold">#{row.id}</span>,
+      className: 'whitespace-nowrap',
+      cell: (row) => (
+        <a
+          href={`/remote-commands/${row.id}`}
+          dir="ltr"
+          className="font-numeral inline-block text-xs font-semibold tabular-nums text-foreground transition-colors hover:text-primary"
+        >
+          #{row.id}
+        </a>
+      ),
     },
     {
       key: 'clientName',
       header: 'اسم العميل',
+      className: 'whitespace-nowrap',
       cell: (row) => <span className="font-medium text-foreground">{row.clientName}</span>,
     },
     {
       key: 'commandType',
       header: 'نوع الأمر',
+      className: 'whitespace-nowrap',
       cell: (row) => (
-        <Badge variant="outline">{commandTypeLabels[row.commandType]}</Badge>
+        <span
+          className={
+            row.commandType === 'kill_switch'
+              ? 'font-mono text-xs font-medium text-destructive'
+              : 'font-mono text-xs font-medium text-info'
+          }
+        >
+          {commandTypeLabels[row.commandType]}
+        </span>
       ),
     },
     {
       key: 'status',
       header: 'الحالة',
+      className: 'whitespace-nowrap',
       cell: (row) => {
         const cfg = commandStatusConfig[row.status];
         return <StatusBadge status={cfg.status} label={cfg.label} />;
@@ -240,25 +257,33 @@ export function RemoteCommandsPage() {
     {
       key: 'createdAt',
       header: 'تاريخ الإنشاء',
+      className: 'whitespace-nowrap',
       cell: (row) => (
-        <span className="text-sm text-muted-foreground">{formatDate(row.createdAt)}</span>
+        <span dir="ltr" className="inline-block font-mono text-xs tabular-nums text-muted-foreground">
+          {formatDate(row.createdAt)}
+        </span>
       ),
     },
     {
       key: 'actions',
       header: 'التفاصيل',
-      className: 'w-20 text-center',
+      align: 'end',
+      className: 'w-20 whitespace-nowrap',
       cell: (row) => (
-        <IconButton
-          label={`عرض تفاصيل الأمر #${row.id}`}
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            window.location.assign(`/remote-commands/${row.id}`);
-          }}
-        >
-          <Eye className="h-4 w-4" />
-        </IconButton>
+        <div className="flex justify-end">
+          <IconButton
+            label={`عرض تفاصيل الأمر #${row.id}`}
+            tooltip="عرض التفاصيل"
+            variant="outline"
+            size="sm"
+            className="border-border hover:border-info hover:text-info"
+            onClick={() => {
+              window.location.assign(`/remote-commands/${row.id}`);
+            }}
+          >
+            <Eye className="h-3.5 w-3.5" strokeWidth={1.6} />
+          </IconButton>
+        </div>
       ),
     },
   ];
@@ -272,149 +297,158 @@ export function RemoteCommandsPage() {
       brandTitle="إدارة الاشتراكات السحابية"
       onSelectNav={navigateByNavId}
     >
-      <div className="space-y-6">
-        <PageHeader
-          title="الأوامر عن بُعد"
-          description="متابعة ومراقبة الأوامر المرسلة إلى المنظومات المحلية وحالات تسليمها وتنفيذها."
-          actions={
+      <div className="space-y-8">
+        {/* Flat Editorial Hero Header matching /clients, /subscriptions & /activation-requests */}
+        <section className="space-y-8 pt-2">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+            <h1 className="text-[clamp(1.85rem,3.2vw,2.5rem)] font-semibold leading-[1.1] tracking-[-0.02em] text-foreground">
+              الأوامر عن بُعد
+            </h1>
             <Button
               variant="outline"
+              size="lg"
+              className="h-11 shrink-0 px-6"
               onClick={() => void loadCommands()}
               disabled={isLoading}
             >
-              <RefreshCw className="h-4 w-4" />
+              <RefreshCw className="h-4 w-4" strokeWidth={1.75} />
               <span>تحديث</span>
             </Button>
-          }
-        />
+          </div>
 
-        <section
-          aria-label="ملخص الأوامر عن بُعد"
-          className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
-        >
-          <StatCard
-            label="إجمالي الأوامر"
-            value={stats ? stats.total : '—'}
-            description="جميع الأوامر المسجلة"
-            icon={<Terminal className="h-4 w-4" />}
-          />
-          <StatCard
-            label="أوامر قيد الانتظار"
-            value={stats ? stats.pending : '—'}
-            description="بانتظار الاستلام أو التنفيذ"
-            icon={<Clock className="h-4 w-4" />}
-          />
-          <StatCard
-            label="أوامر منفذة"
-            value={stats ? stats.executed : '—'}
-            description="تم تنفيذها بنجاح محلياً"
-            icon={<CheckCircle2 className="h-4 w-4" />}
-          />
-          <StatCard
-            label="أوامر فاشلة"
-            value={stats ? stats.failed : '—'}
-            description="تعذر تنفيذها على الجهاز المحلي"
-            icon={<XCircle className="h-4 w-4" />}
-          />
+          {/* Evenly Distributed 4-Column Hairline KPI Strip */}
+          <dl
+            aria-label="ملخص الأوامر عن بُعد"
+            className="grid grid-cols-2 border-y border-border sm:grid-cols-4 sm:divide-x sm:divide-x-reverse sm:divide-border"
+          >
+            <div className="border-b border-border py-5 pe-4 sm:border-b-0 sm:px-6 sm:first:ps-0 sm:last:pe-0">
+              <dt className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+                إجمالي الأوامر
+              </dt>
+              <dd className="font-numeral mt-2 text-3xl leading-none tabular-nums text-foreground">
+                {stats ? String(stats.total).padStart(2, '0') : '—'}
+              </dd>
+            </div>
+            <div className="border-b border-border py-5 ps-4 sm:border-b-0 sm:px-6">
+              <dt className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+                قيد الانتظار
+              </dt>
+              <dd className="font-numeral mt-2 text-3xl leading-none tabular-nums text-warning">
+                {stats ? String(stats.pending).padStart(2, '0') : '—'}
+              </dd>
+            </div>
+            <div className="py-5 pe-4 sm:px-6">
+              <dt className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+                أوامر منفذة
+              </dt>
+              <dd className="font-numeral mt-2 text-3xl leading-none tabular-nums text-success">
+                {stats ? String(stats.executed).padStart(2, '0') : '—'}
+              </dd>
+            </div>
+            <div className="py-5 ps-4 sm:px-6 sm:last:pe-0">
+              <dt className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+                أوامر فاشلة
+              </dt>
+              <dd className="font-numeral mt-2 text-3xl leading-none tabular-nums text-destructive">
+                {stats ? String(stats.failed).padStart(2, '0') : '—'}
+              </dd>
+            </div>
+          </dl>
         </section>
 
-        <ContentCard
-          title="سجل الأوامر عن بُعد"
-          description="عرض الأوامر الصادرة عن تعديلات الاشتراكات وحالتها الحالية."
-        >
-          <div className="space-y-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="relative flex-1 sm:max-w-sm">
-                <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    setPage(1);
-                  }}
-                  placeholder="بحث باسم العميل أو رقم الأمر..."
-                  aria-label="بحث باسم العميل أو رقم الأمر"
-                  className="ps-9"
-                />
-              </div>
-
-              <div className="w-full sm:w-56">
-                <Select
-                  value={statusFilter}
-                  onValueChange={(value) => {
-                    setStatusFilter(value as 'all' | RemoteCommandStatus);
-                    setPage(1);
-                  }}
-                >
-                  <SelectTrigger aria-label="تصفية حسب حالة الأمر">
-                    <SelectValue placeholder="جميع الحالات" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">جميع الحالات</SelectItem>
-                    <SelectItem value="pending">قيد الانتظار (pending)</SelectItem>
-                    <SelectItem value="delivered">تم التسليم (delivered)</SelectItem>
-                    <SelectItem value="executed">تم التنفيذ (executed)</SelectItem>
-                    <SelectItem value="failed">فشل التنفيذ (failed)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+        {/* Open Filter Bar + Flat Hairline Table */}
+        <section className="space-y-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative flex-1 sm:max-w-sm">
+              <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="بحث باسم العميل أو رقم الأمر..."
+                aria-label="بحث باسم العميل أو رقم الأمر"
+                className="ps-9"
+              />
             </div>
 
-            {isLoading ? (
-              <LoadingState label="جارٍ تحميل سجل الأوامر عن بُعد..." />
-            ) : errorMessage ? (
-              <EmptyState
-                icon={<AlertTriangle className="h-6 w-6 text-destructive" />}
-                title="تعذر تحميل الأوامر"
-                description={errorMessage}
-                action={
-                  <Button variant="outline" onClick={() => void loadCommands()}>
-                    إعادة المحاولة
-                  </Button>
-                }
-              />
-            ) : commands.length === 0 ? (
-              <EmptyState
-                icon={<Terminal className="h-6 w-6" />}
-                title={hasFilters ? 'لا توجد نتائج مطابقة' : 'لا توجد أوامر عن بُعد مسجلة'}
-                description={
-                  hasFilters
-                    ? 'جرّب تغيير عبارة البحث أو تصفية الحالة.'
-                    : 'ستظهر هنا الأوامر الصادرة عن تعديلات الاشتراكات عند إنشائها.'
-                }
-                action={
-                  hasFilters ? (
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        setSearchQuery('');
-                        setStatusFilter('all');
-                        setPage(1);
-                      }}
-                    >
-                      مسح التصفية
-                    </Button>
-                  ) : undefined
-                }
-              />
-            ) : (
-              <>
-                <DataTable
-                  columns={columns}
-                  data={commands}
-                  rowKey={(row) => String(row.id)}
-                />
-                {totalPages > 1 ? (
-                  <Pagination
-                    currentPage={page}
-                    totalPages={totalPages}
-                    onPageChange={setPage}
-                  />
-                ) : null}
-              </>
-            )}
+            <div className="w-full sm:w-56">
+              <Select
+                value={statusFilter}
+                onValueChange={(value) => {
+                  setStatusFilter(value as 'all' | RemoteCommandStatus);
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger aria-label="تصفية حسب حالة الأمر">
+                  <SelectValue placeholder="جميع الحالات" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">جميع الحالات</SelectItem>
+                  <SelectItem value="pending">قيد الانتظار (pending)</SelectItem>
+                  <SelectItem value="delivered">تم التسليم (delivered)</SelectItem>
+                  <SelectItem value="executed">تم التنفيذ (executed)</SelectItem>
+                  <SelectItem value="failed">فشل التنفيذ (failed)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
-        </ContentCard>
+
+          {isLoading ? (
+            <LoadingState label="جارٍ تحميل سجل الأوامر عن بُعد..." />
+          ) : errorMessage ? (
+            <EmptyState
+              icon={<AlertTriangle className="h-6 w-6 text-destructive" />}
+              title="تعذر تحميل الأوامر"
+              description={errorMessage}
+              action={
+                <Button variant="outline" onClick={() => void loadCommands()}>
+                  إعادة المحاولة
+                </Button>
+              }
+            />
+          ) : commands.length === 0 ? (
+            <EmptyState
+              icon={<Terminal className="h-6 w-6" />}
+              title={hasFilters ? 'لا توجد نتائج مطابقة' : 'لا توجد أوامر عن بُعد مسجلة'}
+              description={
+                hasFilters
+                  ? 'جرّب تغيير عبارة البحث أو تصفية الحالة.'
+                  : 'ستظهر هنا الأوامر الصادرة عن تعديلات الاشتراكات عند إنشائها.'
+              }
+              action={
+                hasFilters ? (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setStatusFilter('all');
+                      setPage(1);
+                    }}
+                  >
+                    مسح التصفية
+                  </Button>
+                ) : undefined
+              }
+            />
+          ) : (
+            <>
+              <DataTable
+                columns={columns}
+                data={commands}
+                rowKey={(row) => String(row.id)}
+              />
+              {totalPages > 1 ? (
+                <Pagination
+                  currentPage={page}
+                  totalPages={totalPages}
+                  onPageChange={setPage}
+                />
+              ) : null}
+            </>
+          )}
+        </section>
       </div>
 
       <RemoteCommandDetailsDrawer
