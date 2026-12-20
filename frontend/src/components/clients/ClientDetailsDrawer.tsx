@@ -102,29 +102,29 @@ export function ClientDetailsDrawer({
             </div>
 
             <dl className="text-sm">
-              <div className="flex items-center justify-between gap-4 px-3 py-3">
+              <div className="table-row-hover flex items-center justify-between gap-4 px-3.5 py-4 transition-colors">
                 <dt className="text-xs text-muted-foreground">اسم العميل</dt>
                 <dd className="font-medium text-foreground">{client.name}</dd>
               </div>
-              <div className="table-row-alt flex items-center justify-between gap-4 px-3 py-3">
+              <div className="table-row-alt table-row-hover flex items-center justify-between gap-4 px-3.5 py-4 transition-colors">
                 <dt className="text-xs text-muted-foreground">رقم الهاتف</dt>
                 <dd dir="ltr" className="font-mono text-xs tabular-nums text-foreground">
                   {client.phone || '—'}
                 </dd>
               </div>
-              <div className="flex items-center justify-between gap-4 px-3 py-3">
+              <div className="table-row-hover flex items-center justify-between gap-4 px-3.5 py-4 transition-colors">
                 <dt className="text-xs text-muted-foreground">البريد الإلكتروني</dt>
                 <dd dir="ltr" className="font-mono text-xs text-info">
                   {client.email || '—'}
                 </dd>
               </div>
-              <div className="table-row-alt flex items-center justify-between gap-4 px-3 py-3">
+              <div className="table-row-alt table-row-hover flex items-center justify-between gap-4 px-3.5 py-4 transition-colors">
                 <dt className="text-xs text-muted-foreground">تاريخ التسجيل</dt>
                 <dd dir="ltr" className="font-mono text-xs tabular-nums text-muted-foreground">
                   {formatDate(client.createdAt)}
                 </dd>
               </div>
-              <div className="space-y-1.5 px-3 py-3">
+              <div className="table-row-hover space-y-1.5 px-3.5 py-4 transition-colors">
                 <dt className="text-xs text-muted-foreground">الملاحظات</dt>
                 <dd className="text-sm leading-relaxed text-foreground">
                   {client.notes || 'لا توجد ملاحظات مسجلة.'}
@@ -149,13 +149,13 @@ export function ClientDetailsDrawer({
 
             {subscription && subscriptionBadge ? (
               <dl className="text-sm">
-                <div className="flex items-center justify-between gap-4 px-3 py-3">
+                <div className="table-row-hover flex items-center justify-between gap-4 px-3.5 py-4 transition-colors">
                   <dt className="text-xs text-muted-foreground">تاريخ الانتهاء</dt>
                   <dd dir="ltr" className="font-mono text-xs tabular-nums text-foreground">
                     {formatDate(subscription.expiresAt)}
                   </dd>
                 </div>
-                <div className="table-row-alt flex items-center justify-between gap-4 px-3 py-3">
+                <div className="table-row-alt table-row-hover flex items-center justify-between gap-4 px-3.5 py-4 transition-colors">
                   <dt className="inline-flex items-center gap-2 text-xs text-muted-foreground">
                     <Network className="h-3.5 w-3.5" strokeWidth={1.6} />
                     <span>خدمة الشبكة المحلية (LAN)</span>
@@ -167,13 +167,13 @@ export function ClientDetailsDrawer({
                     />
                   </dd>
                 </div>
-                <div className="flex items-center justify-between gap-4 px-3 py-3">
+                <div className="table-row-hover flex items-center justify-between gap-4 px-3.5 py-4 transition-colors">
                   <dt className="text-xs text-muted-foreground">الحد الأقصى لأجهزة LAN</dt>
                   <dd className="font-numeral text-sm tabular-nums text-foreground">
                     {subscription.maxLanDevices} أجهزة
                   </dd>
                 </div>
-                <div className="table-row-alt flex items-center justify-between gap-4 px-3 py-3">
+                <div className="table-row-alt table-row-hover flex items-center justify-between gap-4 px-3.5 py-4 transition-colors">
                   <dt className="inline-flex items-center gap-2 text-xs text-muted-foreground">
                     <Globe className="h-3.5 w-3.5" strokeWidth={1.6} />
                     <span>خدمة الربط الخارجي (WAN)</span>

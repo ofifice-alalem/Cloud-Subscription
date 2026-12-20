@@ -77,12 +77,13 @@
     --sidebar-border: 215 24% 84%;
     --sidebar-ring: 333 86% 47%;
 
-    /* Seamless full-page atmospheric canvas wash (Light) */
+    /* Seamless full-page atmospheric canvas wash (Light — exact MIRAGE match) */
     --canvas-glow:
-      radial-gradient(ellipse 62% 42% at 8% 8%, rgba(2, 132, 199, 0.14) 0%, transparent 72%),
-      radial-gradient(ellipse 46% 34% at 92% 18%, rgba(225, 17, 110, 0.09) 0%, transparent 72%),
-      radial-gradient(ellipse 52% 36% at 14% 58%, rgba(2, 132, 199, 0.09) 0%, transparent 72%),
-      radial-gradient(ellipse 48% 34% at 88% 86%, rgba(225, 17, 110, 0.08) 0%, transparent 72%),
+      radial-gradient(ellipse 62% 42% at 8% 8%, rgba(2, 132, 199, 0.16) 0%, transparent 72%),
+      radial-gradient(ellipse 46% 34% at 92% 18%, rgba(225, 17, 110, 0.11) 0%, transparent 72%),
+      radial-gradient(ellipse 52% 36% at 14% 48%, rgba(2, 132, 199, 0.11) 0%, transparent 72%),
+      radial-gradient(ellipse 48% 34% at 88% 64%, rgba(225, 17, 110, 0.09) 0%, transparent 72%),
+      radial-gradient(ellipse 58% 38% at 18% 88%, rgba(2, 132, 199, 0.11) 0%, transparent 72%),
       linear-gradient(180deg, #ecf1f7 0%, #f5f7fb 42%, #f5f7fb 100%);
     --card-sheen: 216 33% 97%;
 

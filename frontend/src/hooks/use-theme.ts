@@ -23,7 +23,6 @@ const THEME_STYLE_PROPS = [
   '--chart-2',
   '--chart-3',
   '--chart-4',
-  '--canvas-glow',
 ] as const;
 
 export function useTheme() {
@@ -73,7 +72,7 @@ export function useTheme() {
       root.style.setProperty('--chart-2', palette.chart2);
       root.style.setProperty('--chart-3', palette.chart3);
       root.style.setProperty('--chart-4', palette.chart4);
-      root.style.setProperty('--canvas-glow', palette.canvasGlow);
+      root.style.removeProperty('--canvas-glow');
     }
 
     window.localStorage.setItem(COLOR_MODE_KEY, theme);

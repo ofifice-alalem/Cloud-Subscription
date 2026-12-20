@@ -707,13 +707,13 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
                   </div>
 
                   <dl className="text-sm">
-                    <div className="flex items-center justify-between gap-4 px-3 py-3">
+                    <div className="table-row-hover flex items-center justify-between gap-4 px-3.5 py-4 transition-colors">
                       <dt className="text-xs text-muted-foreground">الاسم</dt>
                       <dd className="font-semibold text-foreground">
                         {subscription.clientName || `عميل #${subscription.clientId}`}
                       </dd>
                     </div>
-                    <div className="table-row-alt flex items-center justify-between gap-4 px-3 py-3">
+                    <div className="table-row-alt table-row-hover flex items-center justify-between gap-4 px-3.5 py-4 transition-colors">
                       <dt className="text-xs text-muted-foreground">الدومين</dt>
                       <dd>
                         <a
@@ -728,19 +728,19 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
                         </a>
                       </dd>
                     </div>
-                    <div className="flex items-center justify-between gap-4 px-3 py-3">
+                    <div className="table-row-hover flex items-center justify-between gap-4 px-3.5 py-4 transition-colors">
                       <dt className="text-xs text-muted-foreground">البريد الإلكتروني</dt>
                       <dd dir="ltr" className="truncate font-mono text-xs text-foreground">
                         {subscription.clientEmail || '—'}
                       </dd>
                     </div>
-                    <div className="table-row-alt flex items-center justify-between gap-4 px-3 py-3">
+                    <div className="table-row-alt table-row-hover flex items-center justify-between gap-4 px-3.5 py-4 transition-colors">
                       <dt className="text-xs text-muted-foreground">معرّف العميل</dt>
                       <dd dir="ltr" className="font-mono text-xs tabular-nums text-foreground">
                         #{subscription.clientId}
                       </dd>
                     </div>
-                    <div className="flex items-center justify-between gap-4 px-3 py-3">
+                    <div className="table-row-hover flex items-center justify-between gap-4 px-3.5 py-4 transition-colors">
                       <dt className="text-xs text-muted-foreground">ملف العميل</dt>
                       <dd>
                         <a href="/clients" className="font-medium text-primary hover:underline">
@@ -771,31 +771,31 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
                   </div>
 
                   <dl className="text-sm">
-                    <div className="flex items-center justify-between gap-4 px-3 py-3">
+                    <div className="table-row-hover flex items-center justify-between gap-4 px-3.5 py-4 transition-colors">
                       <dt className="text-xs text-muted-foreground">كود التفعيل</dt>
                       <dd dir="ltr" className="font-mono text-xs font-medium text-foreground">
                         {subscription.activationCode}
                       </dd>
                     </div>
-                    <div className="table-row-alt flex items-center justify-between gap-4 px-3 py-3">
+                    <div className="table-row-alt table-row-hover flex items-center justify-between gap-4 px-3.5 py-4 transition-colors">
                       <dt className="text-xs text-muted-foreground">معرّف الجهاز</dt>
                       <dd dir="ltr" className="font-mono text-xs font-medium text-foreground">
                         {subscription.deviceId || 'غير مربوط'}
                       </dd>
                     </div>
-                    <div className="flex items-center justify-between gap-4 px-3 py-3">
+                    <div className="table-row-hover flex items-center justify-between gap-4 px-3.5 py-4 transition-colors">
                       <dt className="text-xs text-muted-foreground">آخر تحقق سحابي</dt>
                       <dd dir="ltr" className="font-mono text-xs tabular-nums text-foreground">
                         {formatDateTime(subscription.lastVerifiedAt, 'لم يتم التحقق بعد')}
                       </dd>
                     </div>
-                    <div className="table-row-alt flex items-center justify-between gap-4 px-3 py-3">
+                    <div className="table-row-alt table-row-hover flex items-center justify-between gap-4 px-3.5 py-4 transition-colors">
                       <dt className="text-xs text-muted-foreground">آخر استلام أمر من العميل</dt>
                       <dd dir="ltr" className="font-mono text-xs tabular-nums text-foreground">
                         {formatDateTime(subscription.lastCommandReceivedAt, 'لم يستلم أمراً بعد')}
                       </dd>
                     </div>
-                    <div className="flex items-center justify-between gap-4 px-3 py-3">
+                    <div className="table-row-hover flex items-center justify-between gap-4 px-3.5 py-4 transition-colors">
                       <dt className="text-xs text-muted-foreground">آخر مزامنة مع العميل</dt>
                       <dd dir="ltr" className="font-mono text-xs tabular-nums text-foreground">
                         {formatDateTime(subscription.lastSyncedAt, 'لم تتم المزامنة بعد')}
@@ -835,13 +835,13 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
                   </div>
 
                   <dl className="text-sm">
-                    <div className="flex items-center justify-between px-3 py-3">
+                    <div className="table-row-hover flex items-center justify-between px-3.5 py-4 transition-colors">
                       <dt className="text-xs text-muted-foreground">الحد الأقصى لأجهزة LAN</dt>
                       <dd className="font-numeral text-sm tabular-nums text-foreground">
                         {subscription.maxLanDevices} أجهزة
                       </dd>
                     </div>
-                    <div className="table-row-alt flex items-center justify-between px-3 py-3">
+                    <div className="table-row-alt table-row-hover flex items-center justify-between px-3.5 py-4 transition-colors">
                       <dt className="text-xs text-muted-foreground">نطاق الاحتساب</dt>
                       <dd className="text-foreground">الأجهزة الإضافية (دون localhost)</dd>
                     </div>
@@ -873,13 +873,13 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
                   </div>
 
                   <dl className="text-sm">
-                    <div className="flex items-center justify-between px-3 py-3">
+                    <div className="table-row-hover flex items-center justify-between px-3.5 py-4 transition-colors">
                       <dt className="text-xs text-muted-foreground">مدة الفحص الدوري</dt>
                       <dd className="font-numeral text-sm tabular-nums text-foreground">
                         {subscription.checkIntervalMinutes} دقيقة
                       </dd>
                     </div>
-                    <div className="table-row-alt flex items-center justify-between px-3 py-3">
+                    <div className="table-row-alt table-row-hover flex items-center justify-between px-3.5 py-4 transition-colors">
                       <dt className="text-xs text-muted-foreground">تاريخ انتهاء WAN</dt>
                       <dd dir="ltr" className="font-mono text-xs font-semibold tabular-nums text-foreground">
                         {formatDate(
