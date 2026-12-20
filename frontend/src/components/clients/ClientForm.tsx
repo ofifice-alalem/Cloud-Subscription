@@ -1,6 +1,5 @@
 import * as React from 'react';
 import {
-  FormField,
   Input,
   Select,
   SelectContent,
@@ -97,101 +96,140 @@ export function ClientForm({
   const notesError = errors.notes ?? serverErrors?.notes;
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-4">
+    <form onSubmit={handleSubmit} noValidate className="space-y-6">
       {apiError && (
         <Alert variant="destructive">
           <AlertDescription>{apiError}</AlertDescription>
         </Alert>
       )}
 
-      <FormField id="client-name" label="اسم العميل" required error={nameError}>
+      <div className="space-y-1.5">
         <Input
           id="client-name"
+          aria-label="اسم العميل"
           value={values.name}
           onChange={(e) => {
             setValues((prev) => ({ ...prev, name: e.target.value }));
             if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
           }}
-          placeholder="أدخل اسم العميل أو المحل"
+          placeholder="اسم العميل أو المحل *"
           disabled={isSubmitting}
         />
-      </FormField>
+        {nameError && (
+          <p role="alert" className="text-xs font-medium text-destructive">
+            {nameError}
+          </p>
+        )}
+      </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <FormField id="client-phone" label="رقم الهاتف" error={phoneError}>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div className="space-y-1.5">
           <Input
             id="client-phone"
             type="tel"
             dir="ltr"
-            className="text-end"
+            aria-label="رقم الهاتف"
+            className="text-end font-mono text-xs tabular-nums"
             value={values.phone}
             onChange={(e) => setValues((prev) => ({ ...prev, phone: e.target.value }))}
-            placeholder="0910000000"
+            placeholder="رقم الهاتف (0910000000)"
             disabled={isSubmitting}
           />
-        </FormField>
+          {phoneError && (
+            <p role="alert" className="text-xs font-medium text-destructive">
+              {phoneError}
+            </p>
+          )}
+        </div>
 
-        <FormField id="client-email" label="البريد الإلكتروني" error={emailError}>
+        <div className="space-y-1.5">
           <Input
             id="client-email"
             type="email"
             dir="ltr"
-            className="text-end"
+            aria-label="البريد الإلكتروني"
+            className="text-end font-mono text-xs"
             value={values.email}
             onChange={(e) => {
               setValues((prev) => ({ ...prev, email: e.target.value }));
               if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
             }}
-            placeholder="client@example.com"
+            placeholder="البريد الإلكتروني (client@example.com)"
             disabled={isSubmitting}
           />
-        </FormField>
+          {emailError && (
+            <p role="alert" className="text-xs font-medium text-destructive">
+              {emailError}
+            </p>
+          )}
+        </div>
       </div>
 
-      <FormField id="client-status" label="الحالة" required error={statusError}>
+      <div className="space-y-1.5">
         <Select
           value={values.status}
           onValueChange={(value) => setValues((prev) => ({ ...prev, status: value as ClientStatus }))}
           disabled={isSubmitting}
         >
-          <SelectTrigger id="client-status">
-            <SelectValue placeholder="اختر الحالة" />
+          <SelectTrigger id="client-status" aria-label="الحالة">
+            <SelectValue placeholder="الحالة *" />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="active">نشط</SelectItem>
             <SelectItem value="suspended">موقوف</SelectItem>
           </SelectContent>
         </Select>
-      </FormField>
+        {statusError && (
+          <p role="alert" className="text-xs font-medium text-destructive">
+            {statusError}
+          </p>
+        )}
+      </div>
 
-      <FormField id="client-notes" label="ملاحظات" error={notesError}>
+      <div className="space-y-1.5">
         <Textarea
           id="client-notes"
+          aria-label="ملاحظات"
           rows={3}
           value={values.notes}
           onChange={(e) => setValues((prev) => ({ ...prev, notes: e.target.value }))}
           placeholder="ملاحظات إدارية حول العميل (اختياري)"
           disabled={isSubmitting}
         />
-      </FormField>
+        {notesError && (
+          <p role="alert" className="text-xs font-medium text-destructive">
+            {notesError}
+          </p>
+        )}
+      </div>
 
       <div
         className={
           onCancel
-            ? 'grid grid-cols-2 gap-3 border-t border-border pt-4'
-            : 'grid grid-cols-1 border-t border-border pt-4'
+            ? 'grid grid-cols-12 gap-3 border-t border-border pt-6'
+            : 'grid grid-cols-1 border-t border-border pt-6'
         }
       >
-        <Button type="submit" isLoading={isSubmitting} className="w-full">
+        <Button
+          type="submit"
+          size="lg"
+          isLoading={isSubmitting}
+          className={
+            onCancel
+              ? 'col-span-8 h-12 w-full text-sm font-semibold tracking-[0.02em]'
+              : 'h-12 w-full text-sm font-semibold tracking-[0.02em]'
+          }
+        >
           {submitLabel}
         </Button>
         {onCancel && (
           <Button
             type="button"
+            size="lg"
             variant="outline"
             onClick={onCancel}
             disabled={isSubmitting}
-            className="w-full"
+            className="col-span-4 h-12 w-full border-primary-border text-sm text-muted-foreground hover:border-primary hover:bg-primary-subtle/40 hover:text-foreground"
           >
             إلغاء
           </Button>

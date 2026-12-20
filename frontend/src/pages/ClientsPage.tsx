@@ -291,8 +291,12 @@ export function ClientsPage() {
               </p>
             </div>
 
-            <Button onClick={handleOpenAdd} className="h-11 shrink-0 px-6 font-semibold">
-              <Plus className="h-4 w-4" strokeWidth={2} />
+            <Button
+              onClick={handleOpenAdd}
+              size="lg"
+              className="h-12 shrink-0 px-8 text-sm font-semibold tracking-[0.02em]"
+            >
+              <Plus className="h-4 w-4" strokeWidth={2.25} />
               <span>إضافة عميل</span>
             </Button>
           </div>

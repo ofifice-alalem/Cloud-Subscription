@@ -60,20 +60,20 @@ export const DialogContent = React.forwardRef<
             (e.currentTarget as HTMLElement)?.focus({ preventScroll: true });
           }}
           className={cn(
-            'glass-modal pointer-events-auto relative flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-card border-t-2 border-t-primary py-4 outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-[0.98] data-[state=open]:zoom-in-[0.98] data-[state=open]:duration-200 data-[state=closed]:duration-150',
+            'glass-modal pointer-events-auto relative flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-card border-t-2 border-t-primary p-0 outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-[0.98] data-[state=open]:zoom-in-[0.98] data-[state=open]:duration-200 data-[state=closed]:duration-150',
             className
           )}
           {...props}
         >
-          <div className="flex-1 space-y-5 overflow-y-auto px-6 py-2">
-            {hasHeader ? (
-              <div className="flex items-start justify-between gap-4 border-b border-border/60 pb-4">
-                <div className="min-w-0 flex-1">{headerChildren}</div>
-                {closeButton}
-              </div>
-            ) : (
-              <div className="flex justify-end">{closeButton}</div>
-            )}
+          {hasHeader ? (
+            <div className="flex shrink-0 items-center justify-between gap-4 border-b border-border px-6 py-4">
+              <div className="min-w-0 flex-1">{headerChildren}</div>
+              {closeButton}
+            </div>
+          ) : (
+            <div className="flex shrink-0 justify-end px-6 pt-5">{closeButton}</div>
+          )}
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
             {bodyChildren}
           </div>
         </DialogPrimitive.Content>

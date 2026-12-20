@@ -47,17 +47,11 @@ export function ClientFormDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
-        <DialogHeader className="space-y-2">
-          <p
-            dir="ltr"
-            className="inline-block font-mono text-[9px] font-medium uppercase tracking-[0.22em] text-primary"
-          >
-            {isEdit ? 'EDIT CLIENT' : 'NEW CLIENT'}
-          </p>
-          <DialogTitle className="text-xl font-semibold tracking-[-0.01em]">
+        <DialogHeader className="space-y-0 text-start">
+          <DialogTitle className="text-lg font-semibold leading-none tracking-[-0.01em]">
             {isEdit ? 'تعديل بيانات العميل' : 'إضافة عميل جديد'}
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="sr-only">
             {isEdit
               ? 'قم بتحديث بيانات العميل وحالته الإدارية.'
               : 'أدخل البيانات الأساسية لتسجيل عميل جديد في النظام.'}

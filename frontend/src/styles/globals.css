@@ -374,13 +374,18 @@
 
   .glass-modal {
     border-radius: var(--radius-card);
-    @apply border border-border bg-popover text-popover-foreground;
+    @apply border border-border text-popover-foreground;
+    background-color: hsl(var(--background));
+    background-image: var(--canvas-glow);
+    background-repeat: no-repeat;
     box-shadow: 0 24px 60px -16px rgba(15, 23, 42, 0.22);
   }
 
   .dark .glass-modal {
     border-color: hsl(var(--border));
-    background-color: hsl(var(--popover));
+    background-color: hsl(var(--background));
+    background-image: var(--canvas-glow);
+    background-repeat: no-repeat;
     box-shadow: 0 24px 64px -16px rgba(0, 0, 0, 0.78);
   }
 }
