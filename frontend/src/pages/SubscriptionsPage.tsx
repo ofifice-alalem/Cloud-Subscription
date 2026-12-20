@@ -1,17 +1,12 @@
 import * as React from 'react';
 import {
-  CreditCard,
   ExternalLink,
   Eye,
-  Layers,
   MoreHorizontal,
-  Palette,
   Pencil,
   Plus,
   Search,
-  Users,
 } from 'lucide-react';
-import { ContentCard } from '@/components/cards';
 import {
   DataTable,
   StatusBadge,
@@ -26,7 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/forms';
-import { AppLayout, PageHeader, type NavItem } from '@/components/layout';
+import { AppLayout } from '@/components/layout';
 import { SubscriptionFormDialog } from '@/components/subscriptions';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -340,8 +335,8 @@ export function SubscriptionsPage() {
         <div className="inline-flex items-center gap-2 text-sm">
           <span
             aria-hidden="true"
-            className={`h-1.5 w-1.5 rounded-full ${
-              row.lanEnabled ? 'bg-success' : 'bg-muted-foreground/40'
+            className={`h-1.5 w-1.5 shrink-0 ${
+              row.lanEnabled ? 'bg-success' : 'bg-muted-foreground/50'
             }`}
           />
           <span className={row.lanEnabled ? 'text-foreground tabular-nums' : 'text-muted-foreground'}>
@@ -363,8 +358,8 @@ export function SubscriptionsPage() {
           <div className="inline-flex items-center gap-2 text-sm">
             <span
               aria-hidden="true"
-              className={`h-1.5 w-1.5 rounded-full ${
-                row.wanEnabled ? 'bg-success' : 'bg-muted-foreground/40'
+              className={`h-1.5 w-1.5 shrink-0 ${
+                row.wanEnabled ? 'bg-success' : 'bg-muted-foreground/50'
               }`}
             />
             <span className={row.wanEnabled ? 'text-foreground tabular-nums' : 'text-muted-foreground'}>
@@ -405,10 +400,11 @@ export function SubscriptionsPage() {
             <DropdownMenuTrigger asChild>
               <IconButton
                 label={`إجراءات اشتراك ${row.clientName || row.domain}`}
-                variant="ghost"
+                variant="outline"
                 size="sm"
+                className="border-border hover:border-primary hover:text-primary"
               >
-                <MoreHorizontal className="h-4 w-4" />
+                <MoreHorizontal className="h-4 w-4" strokeWidth={1.6} />
               </IconButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -430,6 +426,18 @@ export function SubscriptionsPage() {
   ];
 
   const hasFilters = Boolean(searchQuery.trim()) || statusFilter !== 'all';
+  const activeCount = React.useMemo(
+    () => subscriptions.filter((s) => s.status === 'active').length,
+    [subscriptions]
+  );
+  const expiredCount = React.useMemo(
+    () => subscriptions.filter((s) => s.status === 'expired').length,
+    [subscriptions]
+  );
+  const suspendedCount = React.useMemo(
+    () => subscriptions.filter((s) => s.status === 'suspended').length,
+    [subscriptions]
+  );
 
   return (
     <AppLayout
@@ -438,87 +446,134 @@ export function SubscriptionsPage() {
       onSelectNav={navigateByNavId}
       brandTitle="إدارة الاشتراكات السحابية"
     >
-      <div className="space-y-6">
-        <PageHeader
-          title="الاشتراكات"
-          description="إدارة اشتراكات العملاء وإعدادات خدمتي LAN وWAN لكل اشتراك بشكل مستقل."
-          actions={
-            <Button asChild>
+      <div className="space-y-8">
+        {/* Hero Header — MIRAGE flat editorial layout matching /clients */}
+        <section className="space-y-8 pt-2">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+            <div className="space-y-3">
+              <p
+                dir="ltr"
+                className="inline-block font-mono text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground"
+              >
+                SUBSCRIPTIONS LEDGER
+              </p>
+              <h1 className="text-[clamp(2rem,3.6vw,2.75rem)] font-semibold leading-[1.08] tracking-[-0.02em] text-foreground">
+                الاشتراكات
+              </h1>
+              <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
+                إدارة اشتراكات العملاء وإعدادات خدمتي LAN وWAN لكل اشتراك بشكل مستقل.
+              </p>
+            </div>
+
+            <Button asChild size="lg" className="h-12 shrink-0 px-8 text-sm font-semibold tracking-[0.02em]">
               <a href="/subscriptions/new">
-                <Plus className="h-4 w-4" />
+                <Plus className="h-4 w-4" strokeWidth={2.25} />
                 <span>إضافة اشتراك</span>
               </a>
             </Button>
-          }
-        />
+          </div>
 
-        <ContentCard
-          title="قائمة الاشتراكات"
-          description="ابحث باسم العميل أو الدومين أو كود التفعيل، أو صفّ حسب حالة الاشتراك."
-        >
-          <div className="space-y-4">
-            {activationNotice ? (
-              <Alert variant="success">
-                <AlertTitle className="flex items-center gap-2">
-                  <span>{activationNotice.title}</span>
-                  <StatusBadge status="active" label="نشط" />
-                </AlertTitle>
-                <AlertDescription>{activationNotice.description}</AlertDescription>
-              </Alert>
-            ) : null}
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="relative flex-1 sm:max-w-sm">
-                <Search
-                  aria-hidden="true"
-                  className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                />
-                <Input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="بحث بالدومين أو كود التفعيل أو العميل..."
-                  aria-label="بحث عن اشتراك"
-                  className="ps-9"
-                />
-              </div>
+          {/* Evenly Distributed 4-Column Hairline KPI Strip */}
+          <dl className="grid grid-cols-2 border-y border-border sm:grid-cols-4 sm:divide-x sm:divide-x-reverse sm:divide-border">
+            <div className="border-b border-border py-5 pe-4 sm:border-b-0 sm:px-6 sm:first:ps-0 sm:last:pe-0">
+              <dt className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+                إجمالي الاشتراكات
+              </dt>
+              <dd className="font-numeral mt-2 text-3xl leading-none tabular-nums text-foreground">
+                {String(subscriptions.length).padStart(2, '0')}
+              </dd>
+            </div>
+            <div className="border-b border-border py-5 ps-4 sm:border-b-0 sm:px-6">
+              <dt className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+                النشطة
+              </dt>
+              <dd className="font-numeral mt-2 text-3xl leading-none tabular-nums text-info">
+                {String(activeCount).padStart(2, '0')}
+              </dd>
+            </div>
+            <div className="py-5 pe-4 sm:px-6">
+              <dt className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+                المنتهية
+              </dt>
+              <dd className="font-numeral mt-2 text-3xl leading-none tabular-nums text-warning">
+                {String(expiredCount).padStart(2, '0')}
+              </dd>
+            </div>
+            <div className="py-5 ps-4 sm:px-6 sm:last:pe-0">
+              <dt className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+                الموقوفة
+              </dt>
+              <dd className="font-numeral mt-2 text-3xl leading-none tabular-nums text-destructive">
+                {String(suspendedCount).padStart(2, '0')}
+              </dd>
+            </div>
+          </dl>
+        </section>
 
-              <div className="w-full sm:w-44">
-                <Select
-                  value={statusFilter}
-                  onValueChange={(value) => setStatusFilter(value as 'all' | SubscriptionStatus)}
-                >
-                  <SelectTrigger aria-label="تصفية حسب حالة الاشتراك">
-                    <SelectValue placeholder="جميع الحالات" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">جميع الحالات</SelectItem>
-                    <SelectItem value="active">نشط</SelectItem>
-                    <SelectItem value="expired">منتهي</SelectItem>
-                    <SelectItem value="suspended">موقوف</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+        {/* Open Filter Bar + Flat Hairline Table */}
+        <section className="space-y-5">
+          {activationNotice ? (
+            <Alert variant="success">
+              <AlertTitle className="flex items-center gap-2">
+                <span>{activationNotice.title}</span>
+                <StatusBadge status="active" label="نشط" />
+              </AlertTitle>
+              <AlertDescription>{activationNotice.description}</AlertDescription>
+            </Alert>
+          ) : null}
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative flex-1 sm:max-w-sm">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="بحث بالدومين أو كود التفعيل أو العميل..."
+                aria-label="بحث عن اشتراك"
+                className="ps-9"
+              />
             </div>
 
-            <DataTable
-              columns={columns}
-              data={filteredSubscriptions}
-              rowKey={(row) => String(row.id)}
-              rowClassName={(row) =>
-                row.id === highlightedSubscriptionId
-                  ? 'bg-success-subtle/40 ring-1 ring-inset ring-success/40'
-                  : undefined
-              }
-              isLoading={isLoading}
-              emptyTitle={hasFilters ? 'لا توجد نتائج مطابقة' : 'لا توجد اشتراكات مسجلة حالياً'}
-              emptyDescription={
-                hasFilters
-                  ? 'جرّب تغيير عبارة البحث أو إزالة فلتر الحالة.'
-                  : 'اضغط على "إضافة اشتراك" لإنشاء اشتراك لعميل مسجل.'
-              }
-            />
+            <div className="w-full sm:w-44">
+              <Select
+                value={statusFilter}
+                onValueChange={(value) => setStatusFilter(value as 'all' | SubscriptionStatus)}
+              >
+                <SelectTrigger aria-label="تصفية حسب حالة الاشتراك">
+                  <SelectValue placeholder="جميع الحالات" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">جميع الحالات</SelectItem>
+                  <SelectItem value="active">نشط</SelectItem>
+                  <SelectItem value="expired">منتهي</SelectItem>
+                  <SelectItem value="suspended">موقوف</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
-        </ContentCard>
+
+          <DataTable
+            columns={columns}
+            data={filteredSubscriptions}
+            rowKey={(row) => String(row.id)}
+            rowClassName={(row) =>
+              row.id === highlightedSubscriptionId
+                ? 'bg-success-subtle/30 ring-1 ring-inset ring-success/40'
+                : undefined
+            }
+            isLoading={isLoading}
+            emptyTitle={hasFilters ? 'لا توجد نتائج مطابقة' : 'لا توجد اشتراكات مسجلة حالياً'}
+            emptyDescription={
+              hasFilters
+                ? 'جرّب تغيير عبارة البحث أو إزالة فلتر الحالة.'
+                : 'اضغط على "إضافة اشتراك" لإنشاء اشتراك لعميل مسجل.'
+            }
+          />
+        </section>
       </div>
 
       <SubscriptionFormDialog
