@@ -1,4 +1,3 @@
-import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
 export type StatusType = 'active' | 'pending' | 'inactive' | 'warning' | 'error' | 'info';
@@ -6,17 +5,17 @@ export type StatusType = 'active' | 'pending' | 'inactive' | 'warning' | 'error'
 const statusConfig: Record<
   StatusType,
   {
-    variant: 'success' | 'warning' | 'secondary' | 'destructive' | 'info';
+    textClass: string;
     dotClass: string;
     defaultLabel: string;
   }
 > = {
-  active: { variant: 'success', dotClass: 'bg-success', defaultLabel: 'نشط' },
-  pending: { variant: 'warning', dotClass: 'bg-warning', defaultLabel: 'قيد المراجعة' },
-  inactive: { variant: 'secondary', dotClass: 'bg-muted-foreground', defaultLabel: 'غير نشط' },
-  warning: { variant: 'warning', dotClass: 'bg-warning', defaultLabel: 'تنبيه' },
-  error: { variant: 'destructive', dotClass: 'bg-destructive', defaultLabel: 'متوقف' },
-  info: { variant: 'info', dotClass: 'bg-info', defaultLabel: 'معلومة' },
+  active: { textClass: 'text-success', dotClass: 'bg-success', defaultLabel: 'نشط' },
+  pending: { textClass: 'text-warning', dotClass: 'bg-warning', defaultLabel: 'قيد المراجعة' },
+  inactive: { textClass: 'text-muted-foreground', dotClass: 'bg-muted-foreground/60', defaultLabel: 'غير نشط' },
+  warning: { textClass: 'text-warning', dotClass: 'bg-warning', defaultLabel: 'تنبيه' },
+  error: { textClass: 'text-destructive', dotClass: 'bg-destructive', defaultLabel: 'متوقف' },
+  info: { textClass: 'text-info', dotClass: 'bg-info', defaultLabel: 'معلومة' },
 };
 
 export interface StatusBadgeProps {
@@ -29,9 +28,15 @@ export interface StatusBadgeProps {
 export function StatusBadge({ status, label, showDot = true, className }: StatusBadgeProps) {
   const config = statusConfig[status];
   return (
-    <Badge variant={config.variant} className={className}>
-      {showDot && <span aria-hidden="true" className={cn('h-1.5 w-1.5 rounded-full', config.dotClass)} />}
+    <span
+      className={cn(
+        'inline-flex items-center gap-2 whitespace-nowrap text-xs font-semibold tracking-[0.02em]',
+        config.textClass,
+        className
+      )}
+    >
+      {showDot && <span aria-hidden="true" className={cn('h-1.5 w-1.5 shrink-0', config.dotClass)} />}
       <span>{label ?? config.defaultLabel}</span>
-    </Badge>
+    </span>
   );
 }

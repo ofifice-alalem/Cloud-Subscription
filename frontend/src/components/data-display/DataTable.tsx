@@ -47,17 +47,19 @@ export function DataTable<T>({
   }
 
   return (
-    <div className={cn('overflow-hidden rounded-control border border-border/80 bg-card/60', className)}>
+    <div className={cn('overflow-hidden rounded-control border border-border bg-transparent', className)}>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-sm">
-          <thead className="border-b border-border/80 bg-muted/40">
+          <thead className="border-b border-border bg-transparent">
             <tr>
-              {columns.map((col) => (
+              {columns.map((col, colIdx) => (
                 <th
                   key={col.key}
                   scope="col"
                   className={cn(
-                    'whitespace-nowrap px-5 py-3 text-xs font-semibold text-muted-foreground',
+                    'whitespace-nowrap px-5 py-3 text-xs font-semibold uppercase tracking-[0.04em] text-muted-foreground',
+                    colIdx === 0 && 'ps-4',
+                    colIdx === columns.length - 1 && 'pe-4',
                     alignClass[col.align ?? 'start'],
                     col.className
                   )}
@@ -67,17 +69,23 @@ export function DataTable<T>({
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-border/70">
+          <tbody>
             {data.map((row, idx) => (
               <tr
                 key={rowKey(row, idx)}
-                className={cn('transition-colors hover:bg-muted/35', rowClassName?.(row))}
+                className={cn(
+                  'table-row-hover transition-colors',
+                  idx % 2 === 1 && 'table-row-alt',
+                  rowClassName?.(row)
+                )}
               >
-                {columns.map((col) => (
+                {columns.map((col, colIdx) => (
                   <td
                     key={col.key}
                     className={cn(
                       'px-5 py-3.5 text-foreground',
+                      colIdx === 0 && 'ps-4',
+                      colIdx === columns.length - 1 && 'pe-4',
                       alignClass[col.align ?? 'start'],
                       col.className
                     )}

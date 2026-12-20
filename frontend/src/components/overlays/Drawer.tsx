@@ -10,7 +10,7 @@ export const DrawerTrigger = DialogPrimitive.Trigger;
 export const DrawerClose = DialogPrimitive.Close;
 
 const drawerVariants = cva(
-  'glass-modal fixed z-50 flex flex-col gap-4 p-6 transition-transform ease-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-200 data-[state=open]:duration-300',
+  'glass-modal fixed z-50 flex flex-col gap-4 border-t-2 border-t-primary p-6 transition-transform ease-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-200 data-[state=open]:duration-300',
   {
     variants: {
       side: {
@@ -57,7 +57,7 @@ export const DrawerContent = React.forwardRef<
       {children}
       <DialogPrimitive.Close
         aria-label="إغلاق اللوحة"
-        className="absolute end-4 top-4 rounded-sm p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="absolute end-4 top-4 flex h-8 w-8 items-center justify-center rounded-control border border-border bg-transparent text-muted-foreground transition-colors hover:border-primary hover:bg-primary-subtle hover:text-primary-subtle-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <X className="h-4 w-4" />
       </DialogPrimitive.Close>

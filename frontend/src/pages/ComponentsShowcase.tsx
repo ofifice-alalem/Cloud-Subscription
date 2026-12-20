@@ -7,6 +7,7 @@ import {
   FileText,
   Layers,
   LayoutGrid,
+  Moon,
   MoreHorizontal,
   Palette,
   Plus,
@@ -14,6 +15,7 @@ import {
   Settings,
   ShieldCheck,
   SlidersHorizontal,
+  Sun,
   Trash2,
 } from 'lucide-react';
 import { AppLayout, PageHeader, type NavItem, type NotificationItem } from '@/components/layout';
@@ -66,6 +68,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { IconButton } from '@/components/ui/icon-button';
+import { useTheme } from '@/hooks/use-theme';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
@@ -132,6 +135,7 @@ const viewTabs = [
 
 export function ComponentsShowcase() {
   const { toast } = useToast();
+  const { theme, toggleTheme } = useTheme();
   const [activeNav, setActiveNav] = React.useState('overview');
   const [activeTab, setActiveTab] = React.useState<(typeof viewTabs)[number]['id']>('overview');
   const [page, setPage] = React.useState(1);
@@ -188,24 +192,42 @@ export function ComponentsShowcase() {
       onProfileAction={(action) => toast({ title: `تم اختيار: ${action}`, variant: 'default' })}
       brandTitle="إدارة الاشتراكات السحابية"
     >
-      <PageHeader
-        title="مكتبة مكونات الواجهة"
-        description="توزيع معياري نظيف مستوحى من لوحات التحكم الحديثة مع دعم RTL والثيمات المتعددة."
-        actions={
-          <>
-            <Button
-              variant="soft"
-              startIcon={<Layers className="h-4 w-4" />}
-              onClick={() => setDrawerOpen(true)}
-            >
-              اللوحة الجانبية
-            </Button>
-            <Button startIcon={<Plus className="h-4 w-4" />} onClick={() => setModalOpen(true)}>
-              نافذة حوار
-            </Button>
-          </>
-        }
-      />
+      <div className="relative overflow-hidden pb-2">
+        <div
+          aria-hidden="true"
+          dir="ltr"
+          className="hero-numeral pointer-events-none absolute start-0 -top-4 z-0 select-none text-[clamp(4.5rem,12vw,9rem)] tabular-nums opacity-75"
+        >
+          01
+        </div>
+        <div className="relative z-10">
+          <PageHeader
+            title="مكتبة مكونات الواجهة"
+            description="النظام التصميمي الجديد — واجهة مسطّحة حادة بخطوط دقيقة وتدرّجات سيان وماجنتا مع دعم الوضعين الفاتح والداكن."
+            actions={
+              <>
+                <Button
+                  variant="outline"
+                  startIcon={theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                  onClick={toggleTheme}
+                >
+                  {theme === 'dark' ? 'الوضع الفاتح' : 'الوضع الداكن'}
+                </Button>
+                <Button
+                  variant="soft"
+                  startIcon={<Layers className="h-4 w-4" />}
+                  onClick={() => setDrawerOpen(true)}
+                >
+                  اللوحة الجانبية
+                </Button>
+                <Button startIcon={<Plus className="h-4 w-4" />} onClick={() => setModalOpen(true)}>
+                  نافذة حوار
+                </Button>
+              </>
+            }
+          />
+        </div>
+      </div>
 
       {/* Sub-navigation Tab Strip (20% supporting surface + 10% active accent) */}
       <div className="inline-flex flex-wrap items-center gap-1 rounded-control border border-border/80 bg-secondary/70 p-1">
@@ -237,7 +259,7 @@ export function ComponentsShowcase() {
           {kpiStrip.map((kpi) => (
             <div key={kpi.label} className="p-6">
               <p className="text-sm font-medium text-muted-foreground">{kpi.label}</p>
-              <p className="mt-2.5 text-3xl font-bold tracking-tight text-foreground tabular-nums">
+              <p className="font-numeral mt-2.5 text-3xl tracking-tight text-foreground tabular-nums">
                 {kpi.value}
               </p>
               <div className="mt-3 flex items-center gap-2 text-xs">

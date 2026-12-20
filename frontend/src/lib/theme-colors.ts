@@ -10,15 +10,15 @@ export interface AccentPreset {
   hex: string;
 }
 
-export const DEFAULT_ACCENT = '#2563eb';
+export const DEFAULT_ACCENT = '#ff167b';
 
 export const ACCENT_PRESETS: AccentPreset[] = [
+  { id: 'magenta', name: 'ماجنتا سايبر', hex: '#ff167b' },
+  { id: 'cyan', name: 'سماوي كهربائي', hex: '#0284c7' },
   { id: 'blue', name: 'أزرق ملكي', hex: '#2563eb' },
   { id: 'indigo', name: 'نيلي عميق', hex: '#4f46e5' },
   { id: 'violet', name: 'بنفسجي', hex: '#7c3aed' },
   { id: 'emerald', name: 'زمردي', hex: '#059669' },
-  { id: 'cyan', name: 'سماوي', hex: '#0891b2' },
-  { id: 'rose', name: 'ياقوتي', hex: '#e11d48' },
   { id: 'amber', name: 'كهرماني', hex: '#d97706' },
 ];
 

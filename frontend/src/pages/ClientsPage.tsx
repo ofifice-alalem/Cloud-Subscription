@@ -1,10 +1,9 @@
 import * as React from 'react';
-import { Eye, Layers, Palette, Pencil, Plus, Search, Users } from 'lucide-react';
+import { Eye, Pencil, Plus, Search } from 'lucide-react';
 import {
   ClientDetailsDrawer,
   ClientFormDialog,
 } from '@/components/clients';
-import { ContentCard } from '@/components/cards';
 import {
   DataTable,
   StatusBadge,
@@ -19,12 +18,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/forms';
-import { AppLayout, PageHeader, type NavItem } from '@/components/layout';
+import { AppLayout } from '@/components/layout';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { useToast } from '@/hooks/use-toast';
 import { ApiError } from '@/lib/api';
 import { clientsApi } from '@/services/clients.api';
+import { subscriptionsApi } from '@/services/subscriptions.api';
 import type { Client, ClientFormValues, ClientStatus } from '@/types/client';
 import { APP_NAV_ITEMS, navigateByNavId } from '@/config/navigation';
 
@@ -49,6 +49,7 @@ export function ClientsPage() {
 
   const [detailsOpen, setDetailsOpen] = React.useState(false);
   const [selectedClient, setSelectedClient] = React.useState<Client | null>(null);
+  const detailsReqIdRef = React.useRef(0);
 
   const fetchClients = React.useCallback(async () => {
     setIsLoading(true);
@@ -107,13 +108,31 @@ export function ClientsPage() {
   };
 
   const handleOpenDetails = async (client: Client) => {
+    const reqId = ++detailsReqIdRef.current;
     setSelectedClient(client);
     setDetailsOpen(true);
 
     try {
-      const freshClient = await clientsApi.getById(client.id);
-      setSelectedClient(freshClient);
+      const [freshClient, subscription] = await Promise.all([
+        clientsApi.getById(client.id),
+        subscriptionsApi.findByClientId(client.id),
+      ]);
+      if (detailsReqIdRef.current !== reqId) return;
+      setSelectedClient({
+        ...freshClient,
+        subscription: subscription
+          ? {
+              id: subscription.id,
+              status: subscription.status,
+              expiresAt: subscription.expiresAt,
+              lanEnabled: subscription.lanEnabled,
+              maxLanDevices: subscription.maxLanDevices,
+              wanEnabled: subscription.wanEnabled,
+            }
+          : null,
+      });
     } catch (error) {
+      if (detailsReqIdRef.current !== reqId) return;
       const message =
         error instanceof ApiError ? error.message : 'تعذر تحديث بيانات العميل من الخادم.';
       toast({
@@ -209,24 +228,26 @@ export function ClientsPage() {
       header: 'الإجراءات',
       align: 'end',
       cell: (row) => (
-        <div className="flex items-center justify-end gap-1">
+        <div className="flex items-center justify-end gap-1.5">
           <IconButton
             label={`عرض تفاصيل ${row.name}`}
             tooltip="عرض التفاصيل"
-            variant="ghost"
+            variant="outline"
             size="sm"
+            className="border-border hover:border-info hover:text-info"
             onClick={() => void handleOpenDetails(row)}
           >
-            <Eye className="h-4 w-4" />
+            <Eye className="h-3.5 w-3.5" strokeWidth={1.6} />
           </IconButton>
           <IconButton
             label={`تعديل ${row.name}`}
             tooltip="تعديل"
-            variant="ghost"
+            variant="outline"
             size="sm"
+            className="border-border hover:border-primary hover:text-primary"
             onClick={() => handleOpenEdit(row)}
           >
-            <Pencil className="h-4 w-4" />
+            <Pencil className="h-3.5 w-3.5" strokeWidth={1.6} />
           </IconButton>
         </div>
       ),
@@ -234,6 +255,15 @@ export function ClientsPage() {
   ];
 
   const hasFilters = Boolean(searchQuery.trim()) || statusFilter !== 'all';
+  const activeCount = React.useMemo(
+    () => clients.filter((c) => c.status === 'active').length,
+    [clients]
+  );
+  const suspendedCount = React.useMemo(
+    () => clients.filter((c) => c.status === 'suspended').length,
+    [clients]
+  );
+  const heroCountLabel = String(clients.length).padStart(2, '0');
 
   return (
     <AppLayout
@@ -242,70 +272,116 @@ export function ClientsPage() {
       onSelectNav={navigateByNavId}
       brandTitle="إدارة الاشتراكات السحابية"
     >
-      <div className="space-y-6">
-        <PageHeader
-          title="العملاء"
-          description="إدارة بيانات العملاء وحالاتهم ومتابعة ملفاتهم والاشتراكات المرتبطة بهم."
-          actions={
-            <Button onClick={handleOpenAdd}>
-              <Plus className="h-4 w-4" />
-              <span>إضافة عميل</span>
-            </Button>
-          }
-        />
-
-        <ContentCard
-          title="قائمة العملاء"
-          description="ابحث بالاسم أو رقم الهاتف أو البريد الإلكتروني، أو صفّ القائمة حسب الحالة."
-        >
-          <div className="space-y-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="relative flex-1 sm:max-w-sm">
-                <Search
-                  aria-hidden="true"
-                  className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                />
-                <Input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="بحث عن عميل..."
-                  aria-label="بحث عن عميل"
-                  className="ps-9"
-                />
-              </div>
-
-              <div className="w-full sm:w-44">
-                <Select
-                  value={statusFilter}
-                  onValueChange={(value) => setStatusFilter(value as 'all' | ClientStatus)}
-                >
-                  <SelectTrigger aria-label="تصفية حسب الحالة">
-                    <SelectValue placeholder="جميع الحالات" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">جميع الحالات</SelectItem>
-                    <SelectItem value="active">نشط</SelectItem>
-                    <SelectItem value="suspended">موقوف</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+      <div className="space-y-8">
+        {/* Hero Header — title on start (right in RTL), primary CTA on end (left in RTL) */}
+        <section className="space-y-8 pt-2">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+            <div className="space-y-3">
+              <p
+                dir="ltr"
+                className="inline-block font-mono text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground"
+              >
+                CLIENTS DIRECTORY
+              </p>
+              <h1 className="text-[clamp(2rem,3.6vw,2.75rem)] font-semibold leading-[1.08] tracking-[-0.02em] text-foreground">
+                العملاء
+              </h1>
+              <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
+                إدارة بيانات العملاء وحالاتهم ومتابعة ملفاتهم والاشتراكات المرتبطة بهم.
+              </p>
             </div>
 
-            <DataTable
-              columns={columns}
-              data={filteredClients}
-              rowKey={(row) => String(row.id)}
-              isLoading={isLoading}
-              emptyTitle={hasFilters ? 'لا توجد نتائج مطابقة' : 'لا يوجد عملاء مسجلون حالياً'}
-              emptyDescription={
-                hasFilters
-                  ? 'جرّب تغيير عبارة البحث أو إزالة فلتر الحالة.'
-                  : 'اضغط على "إضافة عميل" لتسجيل أول عميل في قاعدة البيانات.'
-              }
-            />
+            <Button onClick={handleOpenAdd} className="h-11 shrink-0 px-6 font-semibold">
+              <Plus className="h-4 w-4" strokeWidth={2} />
+              <span>إضافة عميل</span>
+            </Button>
           </div>
-        </ContentCard>
+
+          {/* Evenly Distributed 4-Column Hairline KPI Strip */}
+          <dl className="grid grid-cols-2 border-y border-border sm:grid-cols-4 sm:divide-x sm:divide-x-reverse sm:divide-border">
+            <div className="border-b border-border py-5 pe-4 sm:border-b-0 sm:px-6 sm:first:ps-0 sm:last:pe-0">
+              <dt className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+                إجمالي العملاء
+              </dt>
+              <dd className="font-numeral mt-2 text-3xl leading-none tabular-nums text-foreground">
+                {heroCountLabel}
+              </dd>
+            </div>
+            <div className="border-b border-border py-5 ps-4 sm:border-b-0 sm:px-6">
+              <dt className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+                النشطون
+              </dt>
+              <dd className="font-numeral mt-2 text-3xl leading-none tabular-nums text-info">
+                {String(activeCount).padStart(2, '0')}
+              </dd>
+            </div>
+            <div className="py-5 pe-4 sm:px-6">
+              <dt className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+                الموقوفون
+              </dt>
+              <dd className="font-numeral mt-2 text-3xl leading-none tabular-nums text-destructive">
+                {String(suspendedCount).padStart(2, '0')}
+              </dd>
+            </div>
+            <div className="py-5 ps-4 sm:px-6 sm:last:pe-0">
+              <dt className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+                نتائج العرض
+              </dt>
+              <dd className="font-numeral mt-2 text-3xl leading-none tabular-nums text-foreground">
+                {String(filteredClients.length).padStart(2, '0')}
+              </dd>
+            </div>
+          </dl>
+        </section>
+
+        {/* Open Filter Bar + Flat Hairline Table */}
+        <section className="space-y-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative flex-1 sm:max-w-sm">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="بحث بالاسم أو الهاتف أو البريد الإلكتروني..."
+                aria-label="بحث عن عميل"
+                className="bg-transparent ps-9"
+              />
+            </div>
+
+            <div className="w-full sm:w-44">
+              <Select
+                value={statusFilter}
+                onValueChange={(value) => setStatusFilter(value as 'all' | ClientStatus)}
+              >
+                <SelectTrigger aria-label="تصفية حسب الحالة" className="bg-transparent">
+                  <SelectValue placeholder="جميع الحالات" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">جميع الحالات</SelectItem>
+                  <SelectItem value="active">نشط</SelectItem>
+                  <SelectItem value="suspended">موقوف</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <DataTable
+            columns={columns}
+            data={filteredClients}
+            rowKey={(row) => String(row.id)}
+            isLoading={isLoading}
+            emptyTitle={hasFilters ? 'لا توجد نتائج مطابقة' : 'لا يوجد عملاء مسجلون حالياً'}
+            emptyDescription={
+              hasFilters
+                ? 'جرّب تغيير عبارة البحث أو إزالة فلتر الحالة.'
+                : 'اضغط على "إضافة عميل" لتسجيل أول عميل في قاعدة البيانات.'
+            }
+          />
+        </section>
       </div>
 
       <ClientFormDialog

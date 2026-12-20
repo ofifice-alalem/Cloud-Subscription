@@ -45,7 +45,7 @@ export function Header({
   const unreadCount = notifications.filter((n) => n.unread).length;
 
   return (
-    <header className="z-30 flex h-16 shrink-0 items-center justify-between gap-4 bg-shell px-4 sm:px-6">
+    <header className="z-30 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border bg-transparent px-4 sm:px-6">
       <div className="flex flex-1 items-center gap-3">
         {onOpenMobileMenu && (
           <IconButton
@@ -60,7 +60,7 @@ export function Header({
         )}
 
         <div className="flex items-center gap-2 lg:hidden">
-          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
+          <div className="flex h-8 w-8 items-center justify-center rounded-control bg-primary text-primary-foreground">
             <Cloud className="h-4 w-4" />
           </div>
           <span className="text-sm font-bold text-foreground">{brandTitle}</span>
@@ -76,7 +76,7 @@ export function Header({
             onChange={(e) => onSearchChange?.(e.target.value)}
             className="h-9 bg-background/70 pe-12 ps-9"
           />
-          <kbd className="pointer-events-none absolute end-2.5 top-1/2 hidden -translate-y-1/2 rounded border bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground md:inline-block">
+          <kbd className="pointer-events-none absolute end-2.5 top-1/2 hidden -translate-y-1/2 rounded-control border border-border bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground md:inline-block">
             ⌘K
           </kbd>
         </div>

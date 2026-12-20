@@ -91,7 +91,7 @@ export function Sidebar({
             return (
               <div
                 key={item.id}
-                className="glass-group rounded-control p-2"
+                className="border-b border-border/70 pb-3"
               >
                 <button
                   type="button"
@@ -131,8 +131,8 @@ export function Sidebar({
                           className={cn(
                             'flex w-full items-center justify-between gap-3 rounded-control px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
                             isChildActive
-                              ? 'bg-sidebar-primary font-semibold text-sidebar-primary-foreground shadow-xs'
-                              : 'font-medium text-sidebar-foreground hover:bg-foreground/[0.05] dark:hover:bg-white/[0.06]'
+                              ? 'border-s-2 border-s-primary bg-primary-subtle/70 font-semibold text-foreground'
+                              : 'font-medium text-sidebar-foreground hover:bg-secondary/60'
                           )}
                         >
                           <span className="flex items-center gap-3">
@@ -203,19 +203,19 @@ export function Sidebar({
       {/* Desktop Sidebar */}
       <aside
         className={cn(
-          'hidden h-full shrink-0 flex-col bg-shell transition-all duration-200 lg:flex',
+          'hidden h-full shrink-0 flex-col border-e border-border bg-transparent transition-all duration-200 lg:flex',
           collapsed ? 'w-[72px]' : 'w-60'
         )}
       >
         <div
           className={cn(
-            'flex h-16 items-center px-4',
+            'flex h-16 items-center border-b border-border px-4',
             collapsed ? 'justify-center px-2' : 'justify-between'
           )}
         >
           {!collapsed && (
             <div className="flex min-w-0 items-center gap-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-primary text-primary-foreground shadow-xs">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-primary text-primary-foreground">
                 <Cloud className="h-5 w-5" />
               </div>
               <div className="min-w-0">

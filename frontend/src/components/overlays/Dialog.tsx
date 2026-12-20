@@ -38,7 +38,7 @@ export const DialogContent = React.forwardRef<
   const closeButton = (
     <DialogPrimitive.Close
       aria-label="إغلاق النافذة"
-      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border/70 bg-background/80 text-muted-foreground shadow-xs transition-all hover:border-destructive-border hover:bg-destructive-subtle hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control border border-border bg-transparent text-muted-foreground transition-colors hover:border-primary hover:bg-primary-subtle hover:text-primary-subtle-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <X className="h-4 w-4" />
     </DialogPrimitive.Close>
@@ -60,7 +60,7 @@ export const DialogContent = React.forwardRef<
             (e.currentTarget as HTMLElement)?.focus({ preventScroll: true });
           }}
           className={cn(
-            'glass-modal pointer-events-auto relative flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-card py-4 outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-[0.97] data-[state=open]:zoom-in-[0.97] data-[state=open]:duration-200 data-[state=closed]:duration-150',
+            'glass-modal pointer-events-auto relative flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-card border-t-2 border-t-primary py-4 outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-[0.98] data-[state=open]:zoom-in-[0.98] data-[state=open]:duration-200 data-[state=closed]:duration-150',
             className
           )}
           {...props}
