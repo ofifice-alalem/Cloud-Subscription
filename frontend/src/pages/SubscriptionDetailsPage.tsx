@@ -1,6 +1,7 @@
 import * as React from 'react';
 import {
   ArrowRight,
+  ExternalLink,
   Globe,
   Network,
   Pencil,
@@ -11,7 +12,7 @@ import {
   User,
 } from 'lucide-react';
 import { EmptyState, LoadingState, StatusBadge, type StatusType } from '@/components/data-display';
-import { AppLayout, PageHeader } from '@/components/layout';
+import { AppLayout } from '@/components/layout';
 import { ConfirmationDialog } from '@/components/overlays';
 import { SubscriptionFormDialog } from '@/components/subscriptions';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -51,24 +52,26 @@ function formatDate(value?: string | null, fallback = '—'): string {
   if (!value) return fallback;
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return value;
-  return parsed.toLocaleDateString('ar-LY', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
+  const year = parsed.getFullYear();
+  const month = String(parsed.getMonth() + 1).padStart(2, '0');
+  const day = String(parsed.getDate()).padStart(2, '0');
+  return `${year}/${month}/${day}`;
 }
 
 function formatDateTime(value?: string | null, fallback = '—'): string {
   if (!value) return fallback;
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return value;
-  return parsed.toLocaleString('ar-LY', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  const datePart = formatDate(value);
+  const hours = String(parsed.getHours()).padStart(2, '0');
+  const minutes = String(parsed.getMinutes()).padStart(2, '0');
+  return `${datePart} · ${hours}:${minutes}`;
+}
+
+function toExternalDomainUrl(domain: string): string {
+  const trimmed = domain.trim();
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
 }
 
 export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPageProps) {
@@ -379,59 +382,154 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
       onSelectNav={navigateByNavId}
       brandTitle="إدارة الاشتراكات السحابية"
     >
-      <div className="space-y-6">
-        <PageHeader
-          title={subscription?.clientName ? `اشتراك: ${subscription.clientName}` : 'تفاصيل الاشتراك'}
-          description={subscription?.domain || 'عرض تفاصيل الاشتراك وإعدادات خدمتي LAN وWAN'}
-          actions={
-            <>
-              <Button variant="outline" asChild>
-                <a href="/subscriptions">
-                  <ArrowRight className="h-4 w-4" />
-                  <span>العودة إلى الاشتراكات</span>
-                </a>
-              </Button>
+      <div className="space-y-10">
+        {/* Hero Band — clean horizontal split: Client info on start (right), clickable Domain on end (left) */}
+        <section className="space-y-8 pt-2">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+            <div className="space-y-4">
+              <h1 className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[clamp(1.65rem,2.7vw,2.25rem)] font-semibold leading-[1.15] tracking-[-0.02em] text-foreground">
+                <span>
+                  {subscription?.clientName ? `اشتراك ${subscription.clientName}` : 'تفاصيل الاشتراك'}
+                </span>
+                {subscription ? (
+                  <span
+                    dir="ltr"
+                    className="font-numeral text-[0.72em] font-medium tabular-nums text-muted-foreground"
+                  >
+                    #{subscription.id}
+                  </span>
+                ) : null}
+              </h1>
+
+              {/* Signature CTA Row */}
               {subscription && (
-                <>
-                  {subscription.status === 'suspended' ? (
-                    <Button
-                      variant="default"
-                      disabled={isReactivating}
-                      onClick={handleRequestReactivate}
-                    >
-                      <Power className="h-4 w-4" />
-                      <span>
-                        {isReactivating ? 'جارٍ إعادة التفعيل...' : 'إعادة تفعيل الخدمات'}
-                      </span>
-                    </Button>
-                  ) : subscription.status === 'active' ? (
-                    <Button
-                      variant="destructive"
-                      disabled={isTriggeringKillSwitch || hasInFlightKillSwitch}
-                      onClick={() => setKillSwitchConfirmOpen(true)}
-                    >
-                      <PowerOff className="h-4 w-4" />
-                      <span>
-                        {isTriggeringKillSwitch ? 'جارٍ الإرسال...' : 'إيقاف خدمات العميل'}
-                      </span>
-                    </Button>
-                  ) : null}
+                <div className="flex flex-wrap items-center gap-3 pt-1">
                   <Button
-                    variant={subscription.status === 'suspended' ? 'outline' : 'default'}
+                    size="lg"
+                    className="h-11 px-7 text-[13px] font-semibold"
                     onClick={() => {
                       setServerErrors(undefined);
                       setApiError(null);
                       setEditOpen(true);
                     }}
                   >
-                    <Pencil className="h-4 w-4" />
+                    <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
                     <span>تعديل الاشتراك</span>
                   </Button>
-                </>
+
+                  {subscription.status === 'suspended' ? (
+                    <Button
+                      variant="outline"
+                      size="lg"
+                      disabled={isReactivating}
+                      onClick={handleRequestReactivate}
+                      className="h-11 border-info/50 px-5 text-[13px] font-medium text-info hover:border-info hover:bg-info/10 hover:text-info"
+                    >
+                      <Power className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      <span>{isReactivating ? 'جارٍ إعادة التفعيل...' : 'إعادة تفعيل الخدمات'}</span>
+                    </Button>
+                  ) : subscription.status === 'active' ? (
+                    <Button
+                      variant="outline"
+                      size="lg"
+                      disabled={isTriggeringKillSwitch || hasInFlightKillSwitch}
+                      onClick={() => setKillSwitchConfirmOpen(true)}
+                      className="h-11 border-destructive/45 px-5 text-[13px] font-medium text-destructive hover:border-destructive hover:bg-destructive/10 hover:text-destructive"
+                    >
+                      <PowerOff className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      <span>{isTriggeringKillSwitch ? 'جارٍ الإرسال...' : 'إيقاف خدمات العميل'}</span>
+                    </Button>
+                  ) : null}
+
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    className="h-11 border-border px-5 text-[13px] font-medium text-muted-foreground hover:border-foreground/40 hover:text-foreground"
+                    asChild
+                  >
+                    <a href="/subscriptions">
+                      <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      <span>العودة إلى الاشتراكات</span>
+                    </a>
+                  </Button>
+                </div>
               )}
-            </>
-          }
-        />
+            </div>
+
+            {/* Clickable Domain rendered with the exact bare gradient hero-numeral style (no container) */}
+            {subscription?.domain && (
+              <a
+                href={toExternalDomainUrl(subscription.domain)}
+                target="_blank"
+                rel="noopener noreferrer"
+                dir="ltr"
+                title={`فتح ${subscription.domain}`}
+                className="group shrink-0 self-start transition-opacity hover:opacity-85 lg:self-center"
+              >
+                <span className="hero-numeral !pointer-events-auto inline-flex items-center gap-2 pb-2 text-[clamp(2.35rem,5vw,4.35rem)] font-medium leading-[1.25] tracking-[0.04em]">
+                  {subscription.domain}
+                </span>
+              </a>
+            )}
+          </div>
+
+          {/* Scoped 1px Hairline Divider + Aligned 5-Column Metadata Strip */}
+          {subscription && subBadge && (
+            <div className="border-t border-border pt-6">
+              <dl className="grid grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-3 lg:grid-cols-5 lg:divide-x lg:divide-x-reverse lg:divide-border">
+                <div className="lg:pe-6">
+                  <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+                    حالة الاشتراك
+                  </dt>
+                  <dd className="mt-2.5 flex items-center gap-2">
+                    <StatusBadge status={subBadge.status} label={subBadge.label} />
+                  </dd>
+                </div>
+                <div className="lg:px-6">
+                  <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+                    أجهزة LAN
+                  </dt>
+                  <dd className="font-numeral mt-2 text-2xl leading-none tabular-nums text-foreground">
+                    {subscription.lanEnabled
+                      ? String(subscription.maxLanDevices).padStart(2, '0')
+                      : '00'}
+                  </dd>
+                </div>
+                <div className="lg:px-6">
+                  <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+                    الفحص الدوري (WAN)
+                  </dt>
+                  <dd className="font-numeral mt-2 text-2xl leading-none tabular-nums text-info">
+                    {subscription.wanEnabled ? `${subscription.checkIntervalMinutes} د` : 'معطّلة'}
+                  </dd>
+                </div>
+                <div className="lg:px-6">
+                  <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+                    انتهاء خدمة WAN
+                  </dt>
+                  <dd className="mt-2">
+                    <span dir="ltr" className="inline-block font-mono text-sm font-medium tabular-nums text-foreground">
+                      {formatDate(
+                        subscription.expiresAt,
+                        subscription.wanEnabled ? 'غير محدد' : 'LAN فقط'
+                      )}
+                    </span>
+                  </dd>
+                </div>
+                <div className="lg:ps-6">
+                  <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+                    آخر اتصال
+                  </dt>
+                  <dd className="mt-2">
+                    <span dir="ltr" className="inline-block font-mono text-sm font-medium tabular-nums text-muted-foreground">
+                      {formatDateTime(subscription.lastVerifiedAt, 'لم يتصل بعد')}
+                    </span>
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          )}
+        </section>
 
         {isLoading ? (
           <LoadingState variant="skeleton" rows={6} />
@@ -459,19 +557,21 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
             ) : null}
 
             {activeKillSwitchInfo ? (
-              <Alert
-                variant={
+              <div
+                className={`flex flex-col gap-4 border border-border border-s-2 px-5 py-4 sm:flex-row sm:items-center sm:justify-between ${
                   activeKillSwitchInfo.status === 'failed'
-                    ? 'destructive'
+                    ? 'border-s-destructive bg-destructive/[0.04]'
                     : activeKillSwitchInfo.status === 'executed'
-                      ? 'info'
-                      : 'warning'
-                }
+                      ? 'border-s-info bg-info/[0.04]'
+                      : 'border-s-warning bg-warning/[0.04]'
+                }`}
               >
-                <AlertTitle className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="flex items-center gap-2">
-                    <PowerOff className="h-4 w-4" />
-                    <span>أمر إيقاف خدمات العميل (#{activeKillSwitchInfo.id})</span>
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
+                      <PowerOff className="h-4 w-4 text-muted-foreground" strokeWidth={1.6} />
+                      <span>أمر إيقاف خدمات العميل (#{activeKillSwitchInfo.id})</span>
+                    </span>
                     <StatusBadge
                       status={
                         activeKillSwitchInfo.status === 'executed'
@@ -492,306 +592,306 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
                               : 'قيد الانتظار (pending)'
                       }
                     />
-                  </span>
-                  <div className="flex items-center gap-2">
-                    {activeKillSwitchInfo.status === 'failed' && (
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="sm"
-                        disabled={isTriggeringKillSwitch}
-                        onClick={() => setKillSwitchConfirmOpen(true)}
-                      >
-                        <PowerOff className="h-3.5 w-3.5" />
-                        <span>إعادة إرسال الإيقاف</span>
-                      </Button>
-                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {activeKillSwitchInfo.status === 'executed'
+                      ? 'تم تنفيذ أمر الإيقاف اليدوي بنجاح على جهاز العميل (مع الحفاظ على عمل الشبكة الداخلية LAN).'
+                      : activeKillSwitchInfo.status === 'failed'
+                        ? activeKillSwitchInfo.errorMessage ||
+                          'تعذر تنفيذ أمر إيقاف الخدمات على جهاز العميل.'
+                        : activeKillSwitchInfo.status === 'delivered'
+                          ? 'استلم جهاز العميل أمر إيقاف الخدمات وهو قيد التنفيذ الآن.'
+                          : 'الأمر بانتظار استلامه وتنفيذه من جهاز العميل.'}
+                  </p>
+                </div>
+
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  {activeKillSwitchInfo.status === 'failed' && (
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      disabled={isRefreshingKillSwitch}
-                      onClick={() => void handleRefreshKillSwitchStatus()}
+                      className="border-destructive/50 text-destructive hover:border-destructive hover:bg-destructive/10 hover:text-destructive"
+                      disabled={isTriggeringKillSwitch}
+                      onClick={() => setKillSwitchConfirmOpen(true)}
                     >
-                      <RefreshCw className="h-3.5 w-3.5" />
-                      <span>تحديث الحالة</span>
+                      <PowerOff className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      <span>إعادة إرسال الإيقاف</span>
                     </Button>
-                    <Button variant="outline" size="sm" asChild>
-                      <a href={`/remote-commands/${activeKillSwitchInfo.id}`}>تفاصيل الأمر</a>
-                    </Button>
-                  </div>
-                </AlertTitle>
-                <AlertDescription>
-                  {activeKillSwitchInfo.status === 'executed'
-                    ? 'تم تنفيذ أمر الإيقاف اليدوي بنجاح على جهاز العميل (مع الحفاظ على عمل الشبكة الداخلية LAN).'
-                    : activeKillSwitchInfo.status === 'failed'
-                      ? activeKillSwitchInfo.errorMessage ||
-                        'تعذر تنفيذ أمر إيقاف الخدمات على جهاز العميل.'
-                      : activeKillSwitchInfo.status === 'delivered'
-                        ? 'استلم جهاز العميل أمر إيقاف الخدمات وهو قيد التنفيذ الآن.'
-                        : 'الأمر بانتظار استلامه وتنفيذه من جهاز العميل.'}
-                </AlertDescription>
-              </Alert>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isRefreshingKillSwitch}
+                    onClick={() => void handleRefreshKillSwitchStatus()}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    <span>تحديث الحالة</span>
+                  </Button>
+                  <Button variant="outline" size="sm" asChild>
+                    <a href={`/remote-commands/${activeKillSwitchInfo.id}`}>تفاصيل الأمر</a>
+                  </Button>
+                </div>
+              </div>
             ) : null}
 
             {subscription.lastCommand &&
             subscription.lastCommand.commandType !== 'kill_switch' &&
             (subscription.lastCommand.status === 'pending' ||
               subscription.lastCommand.status === 'delivered') ? (
-              <Alert variant="warning">
-                <AlertTitle>الاشتراك بانتظار تطبيق التعديلات على جهاز العميل</AlertTitle>
-                <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                  <span>
+              <div className="flex flex-col gap-4 border border-border border-s-2 border-s-warning bg-warning/[0.04] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold text-foreground">
+                    الاشتراك بانتظار تطبيق التعديلات على جهاز العميل
+                  </p>
+                  <p className="text-xs text-muted-foreground">
                     تم اعتماد التعديلات في السحابة، وما زال الأمر (#{subscription.lastCommand.id}) بانتظار
                     استلامه وتنفيذه من المنظومة المحلية لدى العميل.
-                  </span>
-                  <Button variant="outline" size="sm" asChild>
-                    <a href={`/remote-commands/${subscription.lastCommand.id}`}>متابعة الأمر</a>
-                  </Button>
-                </AlertDescription>
-              </Alert>
+                  </p>
+                </div>
+                <Button variant="outline" size="sm" className="shrink-0" asChild>
+                  <a href={`/remote-commands/${subscription.lastCommand.id}`}>متابعة الأمر</a>
+                </Button>
+              </div>
             ) : subscription.lastCommand?.status === 'failed' &&
               subscription.lastCommand.commandType !== 'kill_switch' ? (
-              <Alert variant="destructive">
-                <AlertTitle>
-                  فشل تطبيق آخر تعديل على جهاز العميل — لم يُطبّق التعديل
-                </AlertTitle>
-                <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                  <span>
+              <div className="flex flex-col gap-4 border border-border border-s-2 border-s-destructive bg-destructive/[0.04] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold text-foreground">
+                    فشل تطبيق آخر تعديل على جهاز العميل — لم يُطبّق التعديل
+                  </p>
+                  <p className="text-xs text-muted-foreground">
                     {subscription.lastCommand.commandType === 'sync_package'
                       ? 'تمت إعادة بيانات الاشتراك في السحابة إلى آخر وضع مطبّق بنجاح على الجهاز. '
                       : ''}
                     {subscription.lastCommand.errorMessage ||
                       `تعذر تنفيذ الأمر (#${subscription.lastCommand.id}) على الجهاز المحلي.`}
-                  </span>
-                  <Button variant="outline" size="sm" asChild>
-                    <a href={`/remote-commands/${subscription.lastCommand.id}`}>عرض التفاصيل</a>
-                  </Button>
-                </AlertDescription>
-              </Alert>
+                  </p>
+                </div>
+                <Button variant="outline" size="sm" className="shrink-0" asChild>
+                  <a href={`/remote-commands/${subscription.lastCommand.id}`}>عرض التفاصيل</a>
+                </Button>
+              </div>
             ) : null}
 
-            <section
-              className={`overflow-hidden rounded-control border transition-colors ${
-                activationNotice
-                  ? 'border-success/60 bg-success-subtle/20'
-                  : 'border-border'
+            <div
+              className={`space-y-12 border-t border-border pt-10 transition-colors ${
+                activationNotice ? 'border-t-2 border-t-success' : ''
               }`}
             >
-            {/* Row 1: 4-Column Hairline KPI Strip */}
-            <div className="grid grid-cols-1 divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-x-reverse lg:grid-cols-4 lg:divide-y-0">
-              <div className="p-6">
-                <p className="text-sm font-medium text-muted-foreground">حالة الاشتراك</p>
-                <p className="mt-2.5 text-3xl font-bold tracking-tight text-foreground">
-                  {subBadge.label}
-                </p>
-                <div className="mt-3 flex items-center gap-2 text-xs">
-                  <StatusBadge status={subBadge.status} label={subBadge.label} />
-                  <span className="text-muted-foreground">الربط: {bindBadge.label}</span>
-                </div>
+              {/* Row 2: Client Info (Right in RTL) + Binding Details (Left in RTL) */}
+              <div className="grid gap-10 lg:grid-cols-12">
+                <section className="space-y-4 lg:col-span-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <p className="text-start">
+                        <span
+                          dir="ltr"
+                          className="inline-block font-mono text-[9px] font-medium uppercase tracking-[0.22em] text-muted-foreground"
+                        >
+                          CLIENT PROFILE
+                        </span>
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <User className="h-4 w-4 text-muted-foreground" strokeWidth={1.6} />
+                        <h2 className="text-base font-semibold text-foreground">بيانات العميل</h2>
+                      </div>
+                    </div>
+                    {subscription.clientStatus && (
+                      <StatusBadge
+                        status={subscription.clientStatus === 'active' ? 'active' : 'error'}
+                        label={subscription.clientStatus === 'active' ? 'نشط' : 'موقوف'}
+                      />
+                    )}
+                  </div>
+
+                  <dl className="text-sm">
+                    <div className="flex items-center justify-between gap-4 px-3 py-3">
+                      <dt className="text-xs text-muted-foreground">الاسم</dt>
+                      <dd className="font-semibold text-foreground">
+                        {subscription.clientName || `عميل #${subscription.clientId}`}
+                      </dd>
+                    </div>
+                    <div className="table-row-alt flex items-center justify-between gap-4 px-3 py-3">
+                      <dt className="text-xs text-muted-foreground">الدومين</dt>
+                      <dd>
+                        <a
+                          href={toExternalDomainUrl(subscription.domain)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          dir="ltr"
+                          className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-info hover:underline"
+                        >
+                          <span>{subscription.domain}</span>
+                          <ExternalLink className="h-3 w-3 opacity-70" strokeWidth={1.75} />
+                        </a>
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-4 px-3 py-3">
+                      <dt className="text-xs text-muted-foreground">البريد الإلكتروني</dt>
+                      <dd dir="ltr" className="truncate font-mono text-xs text-foreground">
+                        {subscription.clientEmail || '—'}
+                      </dd>
+                    </div>
+                    <div className="table-row-alt flex items-center justify-between gap-4 px-3 py-3">
+                      <dt className="text-xs text-muted-foreground">معرّف العميل</dt>
+                      <dd dir="ltr" className="font-mono text-xs tabular-nums text-foreground">
+                        #{subscription.clientId}
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-4 px-3 py-3">
+                      <dt className="text-xs text-muted-foreground">ملف العميل</dt>
+                      <dd>
+                        <a href="/clients" className="font-medium text-primary hover:underline">
+                          إدارة العملاء
+                        </a>
+                      </dd>
+                    </div>
+                  </dl>
+                </section>
+
+                <section className="space-y-4 border-t border-border pt-8 lg:col-span-8 lg:border-s lg:border-t-0 lg:ps-10 lg:pt-0">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <p className="text-start">
+                        <span
+                          dir="ltr"
+                          className="inline-block font-mono text-[9px] font-medium uppercase tracking-[0.22em] text-info"
+                        >
+                          BINDING & VERIFICATION
+                        </span>
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <ShieldCheck className="h-4 w-4 text-info" strokeWidth={1.6} />
+                        <h2 className="text-base font-semibold text-foreground">بيانات الربط والتحقق</h2>
+                      </div>
+                    </div>
+                    <StatusBadge status={bindBadge.status} label={bindBadge.label} />
+                  </div>
+
+                  <dl className="text-sm">
+                    <div className="flex items-center justify-between gap-4 px-3 py-3">
+                      <dt className="text-xs text-muted-foreground">كود التفعيل</dt>
+                      <dd dir="ltr" className="font-mono text-xs font-medium text-foreground">
+                        {subscription.activationCode}
+                      </dd>
+                    </div>
+                    <div className="table-row-alt flex items-center justify-between gap-4 px-3 py-3">
+                      <dt className="text-xs text-muted-foreground">معرّف الجهاز</dt>
+                      <dd dir="ltr" className="font-mono text-xs font-medium text-foreground">
+                        {subscription.deviceId || 'غير مربوط'}
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-4 px-3 py-3">
+                      <dt className="text-xs text-muted-foreground">آخر تحقق سحابي</dt>
+                      <dd dir="ltr" className="font-mono text-xs tabular-nums text-foreground">
+                        {formatDateTime(subscription.lastVerifiedAt, 'لم يتم التحقق بعد')}
+                      </dd>
+                    </div>
+                    <div className="table-row-alt flex items-center justify-between gap-4 px-3 py-3">
+                      <dt className="text-xs text-muted-foreground">آخر استلام أمر من العميل</dt>
+                      <dd dir="ltr" className="font-mono text-xs tabular-nums text-foreground">
+                        {formatDateTime(subscription.lastCommandReceivedAt, 'لم يستلم أمراً بعد')}
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-4 px-3 py-3">
+                      <dt className="text-xs text-muted-foreground">آخر مزامنة مع العميل</dt>
+                      <dd dir="ltr" className="font-mono text-xs tabular-nums text-foreground">
+                        {formatDateTime(subscription.lastSyncedAt, 'لم تتم المزامنة بعد')}
+                      </dd>
+                    </div>
+                  </dl>
+                </section>
               </div>
 
-              <div className="p-6">
-                <p className="text-sm font-medium text-muted-foreground">أجهزة الشبكة المحلية (LAN)</p>
-                <p className="mt-2.5 text-3xl font-bold tracking-tight text-foreground tabular-nums">
-                  {subscription.lanEnabled ? subscription.maxLanDevices : 0}
-                </p>
-                <div className="mt-3 flex items-center gap-2 text-xs">
-                  <StatusBadge
-                    status={subscription.lanEnabled ? 'active' : 'inactive'}
-                    label={subscription.lanEnabled ? 'مفعّلة' : 'معطّلة'}
-                  />
-                  <span className="text-muted-foreground">أجهزة إضافية</span>
-                </div>
-              </div>
-
-              <div className="p-6">
-                <p className="text-sm font-medium text-muted-foreground">الفحص الدوري (WAN)</p>
-                <p className="mt-2.5 text-3xl font-bold tracking-tight text-foreground tabular-nums">
-                  {subscription.wanEnabled ? `${subscription.checkIntervalMinutes} د` : '—'}
-                </p>
-                <div className="mt-3 flex items-center gap-2 text-xs">
-                  <StatusBadge status={wanBadge.status} label={wanBadge.shortLabel} />
-                  <span className="text-muted-foreground">{wanBadge.kpiSubtitle}</span>
-                </div>
-              </div>
-
-              <div className="p-6">
-                <p className="text-sm font-medium text-muted-foreground">انتهاء خدمة WAN</p>
-                <p className="mt-2.5 text-2xl font-bold tracking-tight text-foreground">
-                  {formatDate(subscription.expiresAt, subscription.wanEnabled ? 'غير محدد' : 'LAN فقط')}
-                </p>
-                <p className="mt-3 text-xs text-muted-foreground">
-                  بدأ في {formatDate(subscription.startsAt)}
-                </p>
-              </div>
-            </div>
-
-            {/* Row 2: Client Info (Right in RTL) + Binding Details (Left in RTL) */}
-            <div className="grid divide-y divide-border border-t border-border lg:grid-cols-12 lg:divide-x lg:divide-x-reverse lg:divide-y-0">
-              <div className="p-6 lg:col-span-4">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <User className="h-4 w-4 text-muted-foreground" />
-                    <h2 className="text-base font-semibold text-foreground">بيانات العميل</h2>
-                  </div>
-                  {subscription.clientStatus && (
-                    <StatusBadge
-                      status={subscription.clientStatus === 'active' ? 'active' : 'error'}
-                      label={subscription.clientStatus === 'active' ? 'نشط' : 'موقوف'}
-                    />
-                  )}
-                </div>
-
-                <dl className="mt-4 divide-y divide-border text-sm">
-                  <div className="flex items-center justify-between gap-4 py-2.5">
-                    <dt className="text-muted-foreground">الاسم</dt>
-                    <dd className="font-semibold text-foreground">
-                      {subscription.clientName || `عميل #${subscription.clientId}`}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-4 py-2.5">
-                    <dt className="text-muted-foreground">البريد الإلكتروني</dt>
-                    <dd dir="ltr" className="truncate font-mono text-xs text-foreground">
-                      {subscription.clientEmail || '—'}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-4 py-2.5">
-                    <dt className="text-muted-foreground">معرّف العميل</dt>
-                    <dd className="tabular-nums text-foreground">#{subscription.clientId}</dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-4 py-2.5">
-                    <dt className="text-muted-foreground">ملف العميل</dt>
-                    <dd>
-                      <a href="/clients" className="font-medium text-primary hover:underline">
-                        إدارة العملاء
-                      </a>
-                    </dd>
-                  </div>
-                </dl>
-              </div>
-
-              <div className="p-6 lg:col-span-8">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <ShieldCheck className="h-4 w-4 text-muted-foreground" />
-                    <h2 className="text-base font-semibold text-foreground">بيانات الربط والتحقق</h2>
-                  </div>
-                  <StatusBadge status={bindBadge.status} label={bindBadge.label} />
-                </div>
-
-                <dl className="mt-4 divide-y divide-border text-sm">
-                  <div className="flex items-center justify-between gap-4 py-2.5">
-                    <dt className="text-muted-foreground">الدومين</dt>
-                    <dd dir="ltr" className="font-mono text-xs font-medium text-foreground">
-                      {subscription.domain}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-4 py-2.5">
-                    <dt className="text-muted-foreground">كود التفعيل</dt>
-                    <dd dir="ltr" className="font-mono text-xs font-medium text-foreground">
-                      {subscription.activationCode}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-4 py-2.5">
-                    <dt className="text-muted-foreground">معرّف الجهاز</dt>
-                    <dd dir="ltr" className="font-mono text-xs font-medium text-foreground">
-                      {subscription.deviceId || 'غير مربوط'}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-4 py-2.5">
-                    <dt className="text-muted-foreground">آخر تحقق سحابي</dt>
-                    <dd className="text-foreground tabular-nums">
-                      {formatDateTime(subscription.lastVerifiedAt, 'لم يتم التحقق بعد')}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-4 py-2.5">
-                    <dt className="text-muted-foreground">آخر استلام أمر من العميل</dt>
-                    <dd className="text-foreground tabular-nums">
-                      {formatDateTime(subscription.lastCommandReceivedAt, 'لم يستلم أمراً بعد')}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-4 py-2.5">
-                    <dt className="text-muted-foreground">آخر مزامنة مع العميل</dt>
-                    <dd className="text-foreground tabular-nums">
-                      {formatDateTime(subscription.lastSyncedAt, 'لم تتم المزامنة بعد')}
-                    </dd>
-                  </div>
-                </dl>
-              </div>
-            </div>
-
-            {/* Row 3: 2-Column Independent Services Split */}
-            <div className="grid divide-y divide-border border-t border-border lg:grid-cols-2 lg:divide-x lg:divide-x-reverse lg:divide-y-0">
-              <div className="p-6">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <Network className="h-4 w-4 text-primary" />
-                    <div>
-                      <h2 className="text-base font-semibold text-foreground">
-                        خدمة الشبكة المحلية (LAN)
-                      </h2>
+              {/* Row 3: 2-Column Independent Services Split */}
+              <div className="grid gap-10 border-t border-border pt-8 lg:grid-cols-2">
+                <section className="space-y-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <p className="text-start">
+                        <span
+                          dir="ltr"
+                          className="inline-block font-mono text-[9px] font-medium uppercase tracking-[0.22em] text-info"
+                        >
+                          LAN SERVICE
+                        </span>
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <Network className="h-4 w-4 text-info" strokeWidth={1.6} />
+                        <h2 className="text-base font-semibold text-foreground">
+                          خدمة الشبكة المحلية (LAN)
+                        </h2>
+                      </div>
                       <p className="text-xs text-muted-foreground">
                         تعمل داخل المحل باستقلالية تامة عن الإنترنت.
                       </p>
                     </div>
+                    <StatusBadge
+                      status={subscription.lanEnabled ? 'active' : 'inactive'}
+                      label={subscription.lanEnabled ? 'مفعّلة' : 'معطّلة'}
+                    />
                   </div>
-                  <StatusBadge
-                    status={subscription.lanEnabled ? 'active' : 'inactive'}
-                    label={subscription.lanEnabled ? 'مفعّلة' : 'معطّلة'}
-                  />
-                </div>
 
-                <dl className="mt-5 divide-y divide-border text-sm">
-                  <div className="flex items-center justify-between py-2.5">
-                    <dt className="text-muted-foreground">الحد الأقصى لأجهزة LAN</dt>
-                    <dd className="font-semibold text-foreground tabular-nums">
-                      {subscription.maxLanDevices} أجهزة
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between py-2.5">
-                    <dt className="text-muted-foreground">نطاق الاحتساب</dt>
-                    <dd className="text-foreground">الأجهزة الإضافية (دون localhost)</dd>
-                  </div>
-                </dl>
-              </div>
+                  <dl className="text-sm">
+                    <div className="flex items-center justify-between px-3 py-3">
+                      <dt className="text-xs text-muted-foreground">الحد الأقصى لأجهزة LAN</dt>
+                      <dd className="font-numeral text-sm tabular-nums text-foreground">
+                        {subscription.maxLanDevices} أجهزة
+                      </dd>
+                    </div>
+                    <div className="table-row-alt flex items-center justify-between px-3 py-3">
+                      <dt className="text-xs text-muted-foreground">نطاق الاحتساب</dt>
+                      <dd className="text-foreground">الأجهزة الإضافية (دون localhost)</dd>
+                    </div>
+                  </dl>
+                </section>
 
-              <div className="p-6">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <Globe className="h-4 w-4 text-primary" />
-                    <div>
-                      <h2 className="text-base font-semibold text-foreground">
-                        خدمة الربط الخارجي (WAN)
-                      </h2>
+                <section className="space-y-4 border-t border-border pt-8 lg:border-s lg:border-t-0 lg:ps-10 lg:pt-0">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <p className="text-start">
+                        <span
+                          dir="ltr"
+                          className="inline-block font-mono text-[9px] font-medium uppercase tracking-[0.22em] text-primary"
+                        >
+                          WAN SERVICE
+                        </span>
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <Globe className="h-4 w-4 text-primary" strokeWidth={1.6} />
+                        <h2 className="text-base font-semibold text-foreground">
+                          خدمة الربط الخارجي (WAN)
+                        </h2>
+                      </div>
                       <p className="text-xs text-muted-foreground">
                         التحقق السحابي والمزامنة وتاريخ الصلاحية.
                       </p>
                     </div>
+                    <StatusBadge status={wanBadge.status} label={wanBadge.label} />
                   </div>
-                  <StatusBadge status={wanBadge.status} label={wanBadge.label} />
-                </div>
 
-                <dl className="mt-5 divide-y divide-border text-sm">
-                  <div className="flex items-center justify-between py-2.5">
-                    <dt className="text-muted-foreground">مدة الفحص الدوري</dt>
-                    <dd className="font-semibold text-foreground tabular-nums">
-                      {subscription.checkIntervalMinutes} دقيقة
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between py-2.5">
-                    <dt className="text-muted-foreground">تاريخ انتهاء WAN</dt>
-                    <dd className="font-semibold text-foreground">
-                      {formatDate(
-                        subscription.expiresAt,
-                        subscription.wanEnabled ? 'غير محدد' : 'غير مطلوب (LAN فقط)'
-                      )}
-                    </dd>
-                  </div>
-                </dl>
+                  <dl className="text-sm">
+                    <div className="flex items-center justify-between px-3 py-3">
+                      <dt className="text-xs text-muted-foreground">مدة الفحص الدوري</dt>
+                      <dd className="font-numeral text-sm tabular-nums text-foreground">
+                        {subscription.checkIntervalMinutes} دقيقة
+                      </dd>
+                    </div>
+                    <div className="table-row-alt flex items-center justify-between px-3 py-3">
+                      <dt className="text-xs text-muted-foreground">تاريخ انتهاء WAN</dt>
+                      <dd dir="ltr" className="font-mono text-xs font-semibold tabular-nums text-foreground">
+                        {formatDate(
+                          subscription.expiresAt,
+                          subscription.wanEnabled ? 'غير محدد' : 'غير مطلوب (LAN فقط)'
+                        )}
+                      </dd>
+                    </div>
+                  </dl>
+                </section>
               </div>
             </div>
-          </section>
           </div>
         )}
       </div>

@@ -222,12 +222,12 @@
     );
     --table-row-hover: rgba(255, 255, 255, 0.06);
 
-    /* Display numeral watermark gradient (Dark) */
+    /* Display numeral watermark gradient (Dark — boosted legibility) */
     --numeral-grad: linear-gradient(
       180deg,
-      rgba(247, 249, 252, 0.34) 0%,
-      rgba(42, 180, 245, 0.22) 56%,
-      rgba(255, 22, 123, 0.12) 100%
+      rgba(248, 251, 255, 0.72) 0%,
+      rgba(42, 180, 245, 0.56) 58%,
+      rgba(255, 22, 123, 0.4) 100%
     );
 
     --chart-1: 334 100% 54%;
