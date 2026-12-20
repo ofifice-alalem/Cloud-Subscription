@@ -2,7 +2,6 @@ import * as React from 'react';
 import {
   Bell,
   ChevronDown,
-  Cloud,
   LogOut,
   Menu,
   Moon,
@@ -106,9 +105,11 @@ export function Header({
             href="/clients"
             className="flex shrink-0 items-center gap-2.5 text-foreground transition-opacity hover:opacity-85"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-control bg-primary text-primary-foreground">
-              <Cloud className="h-4 w-4" />
-            </div>
+            <img
+              src={theme === 'dark' ? '/logo-dark.png' : '/logo-light.png'}
+              alt={brandTitle}
+              className="h-9 w-9 shrink-0 object-contain"
+            />
             <span className="whitespace-nowrap text-sm font-bold tracking-tight">{brandTitle}</span>
           </a>
 

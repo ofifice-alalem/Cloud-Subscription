@@ -103,11 +103,12 @@
     );
     --table-row-hover: rgba(15, 23, 42, 0.038);
 
-    /* Display numeral gradient (Light — active accent + info) */
+    /* Display numeral watermark gradient (Light — soft fade into canvas) */
     --numeral-grad: linear-gradient(
       180deg,
-      hsl(var(--primary)) 0%,
-      hsl(var(--info)) 100%
+      hsl(var(--foreground) / 0.30) 0%,
+      hsl(var(--info) / 0.24) 56%,
+      hsl(var(--primary) / 0.08) 100%
     );
 
     /* Chart & Gradient Tokens */
@@ -234,11 +235,12 @@
     );
     --table-row-hover: rgba(255, 255, 255, 0.06);
 
-    /* Display numeral gradient (Dark — active accent + info) */
+    /* Display numeral watermark gradient (Dark — crisp top, soft fade into canvas) */
     --numeral-grad: linear-gradient(
       180deg,
-      hsl(var(--primary)) 0%,
-      hsl(var(--info)) 100%
+      hsl(var(--foreground) / 0.68) 0%,
+      hsl(var(--info) / 0.48) 54%,
+      hsl(var(--primary) / 0.16) 100%
     );
 
     --chart-1: 334 100% 54%;
