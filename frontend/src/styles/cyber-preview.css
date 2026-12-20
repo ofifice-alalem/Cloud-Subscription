@@ -1,18 +1,21 @@
+@import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500&display=swap');
+
 /* Scoped design tokens extracted from the Retro Cyberpunk / MIRAGE visual specification.
-   Flat editorial obsidian layout with subtle contrast lift — zero box soup, zero grid slop. */
+   Supports both Dark and Light flat editorial modes with seamless full-page atmospheric washes. */
 .rc-cyber-preview {
   --rc-bg-void: #0a0d12;
   --rc-bg-charcoal: #10151d;
   --rc-bg-panel: #0e141c;
-  --rc-bg-ambient-cyan: rgba(24, 58, 84, 0.55);
 
   --rc-magenta: #ff167b;
   --rc-magenta-bright: #ff2e88;
   --rc-magenta-border: #9a2c58;
   --rc-magenta-text: #ea6598;
   --rc-magenta-tint: rgba(255, 22, 123, 0.12);
+  --rc-magenta-dot: #ff167b;
   --rc-cyan: #2ab4f5;
   --rc-cyan-tint: rgba(42, 180, 245, 0.12);
+  --rc-cyan-border: rgba(42, 180, 245, 0.45);
 
   --rc-text-primary: #f7f9fc;
   --rc-text-display: #e6edf5;
@@ -23,27 +26,106 @@
 
   --rc-divider: rgba(255, 255, 255, 0.17);
   --rc-divider-strong: rgba(255, 255, 255, 0.28);
+  --rc-row-alt: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(42, 180, 245, 0.06) 35%,
+    rgba(255, 255, 255, 0.04) 72%,
+    rgba(255, 22, 123, 0.045) 100%
+  );
+  --rc-row-hover: rgba(255, 255, 255, 0.06);
+  --rc-neutral-dot: rgba(255, 255, 255, 0.45);
 
   --rc-magenta-glow: 0 0 24px rgba(255, 22, 123, 0.36);
   --rc-cyan-glow: 0 0 18px rgba(42, 180, 245, 0.26);
 
+  --rc-numeral-grad: linear-gradient(
+    180deg,
+    rgba(247, 249, 252, 0.34) 0%,
+    rgba(42, 180, 245, 0.22) 56%,
+    rgba(255, 22, 123, 0.12) 100%
+  );
+
   background-color: var(--rc-bg-void);
   background-image:
-    radial-gradient(ellipse 62% 50% at 14% 20%, var(--rc-bg-ambient-cyan) 0%, transparent 70%),
-    radial-gradient(ellipse 46% 36% at 88% 76%, rgba(125, 34, 70, 0.2) 0%, transparent 72%),
-    linear-gradient(180deg, var(--rc-bg-charcoal) 0%, var(--rc-bg-void) 44%, var(--rc-bg-void) 100%);
+    radial-gradient(ellipse 60% 42% at 8% 8%, rgba(24, 68, 98, 0.56) 0%, transparent 72%),
+    radial-gradient(ellipse 46% 34% at 92% 18%, rgba(125, 34, 70, 0.24) 0%, transparent 72%),
+    radial-gradient(ellipse 52% 36% at 14% 48%, rgba(24, 64, 92, 0.36) 0%, transparent 72%),
+    radial-gradient(ellipse 48% 34% at 88% 64%, rgba(125, 34, 70, 0.22) 0%, transparent 72%),
+    radial-gradient(ellipse 58% 38% at 18% 88%, rgba(24, 64, 92, 0.34) 0%, transparent 72%),
+    linear-gradient(180deg, var(--rc-bg-charcoal) 0%, var(--rc-bg-void) 40%, var(--rc-bg-void) 100%);
+  background-repeat: no-repeat;
   color: var(--rc-text-primary);
   min-height: 100vh;
+  transition: background-color 220ms ease, color 220ms ease;
 }
 
-.rc-cyber-watermark {
-  color: var(--rc-text-display);
-  opacity: 0.085;
-  font-weight: 200;
-  line-height: 0.85;
-  letter-spacing: 0.06em;
+/* Light editorial variant — preserves the exact MIRAGE sharp brutalist identity */
+.rc-cyber-preview[data-preview-theme='light'] {
+  --rc-bg-void: #f5f7fb;
+  --rc-bg-charcoal: #ecf1f7;
+  --rc-bg-panel: #eaeff6;
+
+  --rc-magenta: #e1116e;
+  --rc-magenta-bright: #c50d5e;
+  --rc-magenta-border: rgba(209, 14, 99, 0.48);
+  --rc-magenta-text: #bd0e5b;
+  --rc-magenta-tint: rgba(225, 17, 110, 0.08);
+  --rc-magenta-dot: #e1116e;
+  --rc-cyan: #0270ab;
+  --rc-cyan-tint: rgba(2, 112, 171, 0.08);
+  --rc-cyan-border: rgba(2, 112, 171, 0.36);
+
+  --rc-text-primary: #0c1220;
+  --rc-text-display: #0f172a;
+  --rc-text-secondary: #1e293b;
+  --rc-text-muted: #475569;
+  --rc-text-subtle: #64748b;
+  --rc-text-on-accent: #ffffff;
+
+  --rc-divider: rgba(15, 23, 42, 0.14);
+  --rc-divider-strong: rgba(15, 23, 42, 0.28);
+  --rc-row-alt: linear-gradient(
+    270deg,
+    transparent 0%,
+    rgba(2, 132, 199, 0.028) 35%,
+    rgba(15, 23, 42, 0.015) 72%,
+    rgba(225, 17, 110, 0.02) 100%
+  );
+  --rc-row-hover: rgba(15, 23, 42, 0.038);
+  --rc-neutral-dot: rgba(15, 23, 42, 0.35);
+
+  --rc-magenta-glow: 0 6px 20px rgba(225, 17, 110, 0.24);
+  --rc-cyan-glow: 0 0 0 3px rgba(2, 112, 171, 0.14);
+
+  --rc-numeral-grad: linear-gradient(
+    180deg,
+    rgba(12, 18, 32, 0.22) 0%,
+    rgba(2, 112, 171, 0.2) 56%,
+    rgba(225, 17, 110, 0.12) 100%
+  );
+
+  background-color: var(--rc-bg-void);
+  background-image:
+    radial-gradient(ellipse 62% 42% at 8% 8%, rgba(2, 132, 199, 0.16) 0%, transparent 72%),
+    radial-gradient(ellipse 46% 34% at 92% 18%, rgba(225, 17, 110, 0.11) 0%, transparent 72%),
+    radial-gradient(ellipse 52% 36% at 14% 48%, rgba(2, 132, 199, 0.11) 0%, transparent 72%),
+    radial-gradient(ellipse 48% 34% at 88% 64%, rgba(225, 17, 110, 0.09) 0%, transparent 72%),
+    radial-gradient(ellipse 58% 38% at 18% 88%, rgba(2, 132, 199, 0.11) 0%, transparent 72%),
+    linear-gradient(180deg, var(--rc-bg-charcoal) 0%, var(--rc-bg-void) 42%, var(--rc-bg-void) 100%);
+}
+
+.rc-cyber-hero-numeral {
+  font-family: 'Chakra Petch', 'Tajawal', sans-serif;
+  font-weight: 500;
+  line-height: 0.86;
+  letter-spacing: 0.1em;
   user-select: none;
   pointer-events: none;
+  background: var(--rc-numeral-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .rc-cyber-primary-btn {
@@ -70,6 +152,15 @@
   border-color: var(--rc-magenta);
   color: var(--rc-text-primary);
   background-color: var(--rc-magenta-tint);
+}
+
+.rc-cyber-nav-link {
+  color: var(--rc-text-muted);
+  transition: color 150ms ease;
+}
+
+.rc-cyber-nav-link:hover {
+  color: var(--rc-text-primary);
 }
 
 .rc-cyber-hairline {
@@ -104,19 +195,43 @@
 .rc-cyber-status-pill {
   border: 1px solid var(--rc-magenta-border);
   background-color: var(--rc-magenta-tint);
-  color: var(--rc-magenta-bright);
+  color: var(--rc-magenta-text);
   border-radius: 0;
 }
 
 .rc-cyber-cyan-tag {
-  border: 1px solid rgba(42, 180, 245, 0.45);
+  border: 1px solid var(--rc-cyan-border);
   background-color: var(--rc-cyan-tint);
   color: var(--rc-cyan);
   border-radius: 0;
 }
 
+.rc-cyber-dot-magenta {
+  background-color: var(--rc-magenta-dot);
+}
+
+.rc-cyber-dot-cyan {
+  background-color: var(--rc-cyan);
+}
+
+.rc-cyber-dot-neutral {
+  background-color: var(--rc-neutral-dot);
+}
+
+.rc-cyber-cyan-text {
+  color: var(--rc-cyan);
+}
+
+.rc-cyber-magenta-text {
+  color: var(--rc-magenta-dot);
+}
+
+.rc-cyber-row-alt {
+  background-image: var(--rc-row-alt);
+}
+
 .rc-cyber-row:hover {
-  background-color: rgba(255, 255, 255, 0.04);
+  background-color: var(--rc-row-hover);
 }
 
 .rc-cyber-muted {
@@ -133,4 +248,8 @@
 
 .rc-cyber-primary-text {
   color: var(--rc-text-primary);
+}
+
+.rc-cyber-divider-v {
+  background-color: var(--rc-divider);
 }

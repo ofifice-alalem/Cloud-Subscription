@@ -8,9 +8,11 @@ import {
   Copy,
   FileCode2,
   History,
+  Moon,
   RefreshCw,
   Send,
   ShieldCheck,
+  Sun,
 } from 'lucide-react';
 import '@/styles/cyber-preview.css';
 
@@ -187,6 +189,7 @@ const MOCK_PAYLOAD = {
 };
 
 export function RemoteCommandCyberPreviewPage() {
+  const [previewTheme, setPreviewTheme] = React.useState<'light' | 'dark'>('light');
   const [showJson, setShowJson] = React.useState(true);
   const [copied, setCopied] = React.useState(false);
   const [resyncNotice, setResyncNotice] = React.useState(false);
@@ -215,15 +218,7 @@ export function RemoteCommandCyberPreviewPage() {
   };
 
   return (
-    <div dir="rtl" className="rc-cyber-preview relative overflow-x-hidden">
-      {/* Monumental ultra-light background watermark — mirrors the MIRAGE architectural layer */}
-      <div
-        aria-hidden="true"
-        className="rc-cyber-watermark pointer-events-none fixed inset-x-0 top-12 z-0 overflow-hidden whitespace-nowrap text-center font-sans text-[clamp(6rem,20vw,16rem)] uppercase"
-      >
-        COMMAND 1116
-      </div>
-
+    <div dir="rtl" data-preview-theme={previewTheme} className="rc-cyber-preview relative overflow-x-hidden">
       {/* Top minimal transparent navigation bar */}
       <header className="relative z-20 w-full border-b rc-cyber-hairline">
         <div className="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between px-6 lg:px-14">
@@ -235,22 +230,22 @@ export function RemoteCommandCyberPreviewPage() {
             >
               CLOUD // SUB
             </a>
-            <span className="hidden h-3 w-px bg-white/20 sm:inline-block" aria-hidden="true" />
+            <span className="rc-cyber-divider-v hidden h-3 w-px sm:inline-block" aria-hidden="true" />
             <span className="hidden text-[10px] font-medium uppercase tracking-[0.18em] rc-cyber-subtle sm:inline">
               معاينة الهوية البصرية · بيانات افتراضية
             </span>
           </div>
 
-          <nav className="flex items-center gap-6 lg:gap-8">
+          <nav className="flex items-center gap-5 lg:gap-7">
             <a
               href="/clients"
-              className="hidden text-[11px] font-medium tracking-[0.06em] rc-cyber-muted transition-colors hover:text-white md:inline"
+              className="rc-cyber-nav-link hidden text-[11px] font-medium tracking-[0.06em] md:inline"
             >
               العملاء
             </a>
             <a
               href="/subscriptions"
-              className="hidden text-[11px] font-medium tracking-[0.06em] rc-cyber-muted transition-colors hover:text-white md:inline"
+              className="rc-cyber-nav-link hidden text-[11px] font-medium tracking-[0.06em] md:inline"
             >
               الاشتراكات
             </a>
@@ -260,6 +255,24 @@ export function RemoteCommandCyberPreviewPage() {
             >
               الأوامر عن بُعد
             </a>
+            <button
+              type="button"
+              onClick={() => setPreviewTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+              className="rc-cyber-nav-link inline-flex h-8 items-center gap-1.5 border rc-cyber-hairline px-3 text-[10px] font-medium tracking-[0.08em]"
+              aria-label="تبديل وضع المعاينة بين الفاتح والداكن"
+            >
+              {previewTheme === 'light' ? (
+                <>
+                  <Moon className="h-3.5 w-3.5" strokeWidth={1.6} />
+                  <span>الوضع الداكن</span>
+                </>
+              ) : (
+                <>
+                  <Sun className="h-3.5 w-3.5" strokeWidth={1.6} />
+                  <span>الوضع الفاتح</span>
+                </>
+              )}
+            </button>
             <a
               href="/remote-commands/1116"
               className="rc-cyber-outline-btn inline-flex h-8 items-center gap-2 px-4 text-[10px] font-medium tracking-[0.12em]"
@@ -273,10 +286,19 @@ export function RemoteCommandCyberPreviewPage() {
       {/* Main content container */}
       <main className="relative z-10 mx-auto max-w-[1440px] px-6 pb-16 pt-12 lg:px-14 lg:pt-16">
         {/* Hero Band — bold headline + dual-tone status + signature hot-pink CTA */}
-        <section className="relative pb-12">
-          <div className="flex flex-wrap items-center gap-3">
+        <section className="relative overflow-hidden pb-12">
+          {/* Non-fixed hero-only monumental order number */}
+          <div
+            aria-hidden="true"
+            dir="ltr"
+            className="rc-cyber-hero-numeral pointer-events-none absolute start-0 top-0 z-0 select-none text-[clamp(7rem,22vw,17rem)] tabular-nums"
+          >
+            {MOCK_COMMAND.id}
+          </div>
+
+          <div className="relative z-10 flex flex-wrap items-center gap-3">
             <span className="rc-cyber-status-pill inline-flex items-center gap-2 px-3 py-1 text-[10px] font-medium tracking-[0.16em]">
-              <span className="h-1.5 w-1.5 bg-[#ff167b]" aria-hidden="true" />
+              <span className="rc-cyber-dot-magenta h-1.5 w-1.5" aria-hidden="true" />
               <span>{MOCK_COMMAND.statusLabel}</span>
             </span>
             <span
@@ -290,19 +312,19 @@ export function RemoteCommandCyberPreviewPage() {
             </span>
           </div>
 
-          <h1 className="mt-6 text-[clamp(2.4rem,4.5vw,3.6rem)] font-semibold leading-[1.06] tracking-[-0.03em] rc-cyber-primary-text">
+          <h1 className="relative z-10 mt-6 text-[clamp(2.4rem,4.5vw,3.6rem)] font-semibold leading-[1.06] tracking-[-0.03em] rc-cyber-primary-text">
             الأمر عن بُعد
             <span className="ms-3 font-mono font-light tabular-nums rc-cyber-secondary" dir="ltr">
               #{MOCK_COMMAND.id}
             </span>
           </h1>
 
-          <p className="mt-4 max-w-xl text-sm leading-relaxed rc-cyber-muted">
+          <p className="relative z-10 mt-4 max-w-xl text-sm leading-relaxed rc-cyber-muted">
             تحديث كامل لإعدادات اشتراك العميل، تم توقيعه رقمياً وإرساله واستلامه واعتماده بنجاح داخل المنظومة المحلية مع حفظ السجل الزمني الكامل للتعديلات.
           </p>
 
           {/* Action Row */}
-          <div className="mt-8 flex flex-wrap items-center gap-6">
+          <div className="relative z-10 mt-8 flex flex-wrap items-center gap-6">
             <button
               type="button"
               onClick={handleMockResync}
@@ -315,21 +337,21 @@ export function RemoteCommandCyberPreviewPage() {
             <button
               type="button"
               onClick={handleScrollToJson}
-              className="inline-flex items-center gap-2 text-[11px] font-medium tracking-[0.12em] rc-cyber-muted transition-colors hover:text-white"
+              className="rc-cyber-nav-link inline-flex items-center gap-2 text-[11px] font-medium tracking-[0.12em]"
             >
               <span>عرض البيانات التقنية (JSON)</span>
               <ArrowDown className="h-3.5 w-3.5" strokeWidth={1.5} />
             </button>
 
             {resyncNotice ? (
-              <span className="text-xs font-medium text-[#2ab4f5]">
+              <span className="rc-cyber-cyan-text text-xs font-medium">
                 تمت المحاكاة البصرية فقط — هذه الصفحة غير مربوطة بالخادم.
               </span>
             ) : null}
           </div>
 
           {/* Scoped 1px Hairline Divider + 4-Column Inline Metadata Strip */}
-          <div className="mt-12 border-t rc-cyber-hairline pt-6">
+          <div className="relative z-10 mt-12 border-t rc-cyber-hairline pt-6">
             <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
               <dl className="grid grid-cols-2 gap-x-10 gap-y-5 sm:grid-cols-4">
                 <div>
@@ -395,7 +417,7 @@ export function RemoteCommandCyberPreviewPage() {
                   الخط الزمني للأمر
                 </h2>
               </div>
-              <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#2ab4f5]" dir="ltr">
+              <span className="rc-cyber-cyan-text font-mono text-[10px] uppercase tracking-[0.16em]" dir="ltr">
                 4 / 4 COMPLETE
               </span>
             </div>
@@ -425,7 +447,7 @@ export function RemoteCommandCyberPreviewPage() {
                       <p
                         className={`mt-0.5 text-sm font-medium ${
                           step.state === 'active'
-                            ? 'text-white'
+                            ? 'rc-cyber-primary-text'
                             : step.state === 'done'
                               ? 'rc-cyber-secondary'
                               : 'rc-cyber-muted'
@@ -447,7 +469,7 @@ export function RemoteCommandCyberPreviewPage() {
           </div>
 
           {/* Left Column in RTL: Verification & Binding Summary */}
-          <div className="lg:col-span-5 lg:border-s lg:border-white/15 lg:ps-10">
+          <div className="lg:col-span-5 lg:border-s rc-cyber-hairline lg:ps-10">
             <p className="font-mono text-[9px] uppercase tracking-[0.22em] rc-cyber-subtle">
               IDENTITY & SIGNATURE
             </p>
@@ -455,24 +477,24 @@ export function RemoteCommandCyberPreviewPage() {
               بيانات الربط والتوقيع
             </h2>
 
-            <dl className="mt-6 divide-y divide-white/15 text-sm">
-              <div className="flex items-center justify-between gap-4 py-3.5">
+            <dl className="mt-6 text-sm">
+              <div className="flex items-center justify-between gap-4 border-b rc-cyber-hairline py-3.5">
                 <dt className="text-xs rc-cyber-subtle">نوع الأمر</dt>
                 <dd className="font-medium rc-cyber-primary-text">{MOCK_COMMAND.commandTypeLabel}</dd>
               </div>
-              <div className="flex items-center justify-between gap-4 py-3.5">
+              <div className="flex items-center justify-between gap-4 border-b rc-cyber-hairline py-3.5">
                 <dt className="text-xs rc-cyber-subtle">خوارزمية التوقيع</dt>
-                <dd dir="ltr" className="font-mono text-xs font-medium text-[#2ab4f5]">
+                <dd dir="ltr" className="rc-cyber-cyan-text font-mono text-xs font-medium">
                   {MOCK_COMMAND.algorithm} · RFC 8785
                 </dd>
               </div>
-              <div className="flex items-center justify-between gap-4 py-3.5">
+              <div className="flex items-center justify-between gap-4 border-b rc-cyber-hairline py-3.5">
                 <dt className="text-xs rc-cyber-subtle">معرّف المفتاح السحابي</dt>
                 <dd dir="ltr" className="font-mono text-xs rc-cyber-secondary">
                   {MOCK_COMMAND.keyId}
                 </dd>
               </div>
-              <div className="flex items-center justify-between gap-4 py-3.5">
+              <div className="flex items-center justify-between gap-4 border-b rc-cyber-hairline py-3.5">
                 <dt className="text-xs rc-cyber-subtle">بصمة التوقيع</dt>
                 <dd dir="ltr" className="font-mono text-xs rc-cyber-muted">
                   {MOCK_COMMAND.signaturePreview}
@@ -480,7 +502,7 @@ export function RemoteCommandCyberPreviewPage() {
               </div>
               <div className="flex items-center justify-between gap-4 py-3.5">
                 <dt className="text-xs rc-cyber-subtle">المدة الكلية للتنفيذ</dt>
-                <dd dir="ltr" className="font-mono text-xs tabular-nums rc-cyber-primary-text">
+                <dd dir="ltr" className="font-mono text-xs font-medium tabular-nums rc-cyber-primary-text">
                   8.0s
                 </dd>
               </div>
@@ -508,30 +530,35 @@ export function RemoteCommandCyberPreviewPage() {
             <table className="w-full text-start text-sm">
               <thead>
                 <tr className="border-b rc-cyber-hairline">
-                  <th className="py-3 pe-6 text-start font-mono text-[10px] font-medium uppercase tracking-[0.18em] rc-cyber-subtle">
+                  <th className="py-3 pe-6 ps-4 text-start font-mono text-[10px] font-medium uppercase tracking-[0.18em] rc-cyber-subtle">
                     البند
                   </th>
                   <th className="px-6 py-3 text-start font-mono text-[10px] font-medium uppercase tracking-[0.18em] rc-cyber-subtle">
                     القيمة السابقة
                   </th>
-                  <th className="py-3 ps-6 text-start font-mono text-[10px] font-medium uppercase tracking-[0.18em] rc-cyber-subtle">
+                  <th className="py-3 pe-4 ps-6 text-start font-mono text-[10px] font-medium uppercase tracking-[0.18em] rc-cyber-subtle">
                     القيمة الجديدة
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/15">
-                {MOCK_DIFFS.map((row) => (
-                  <tr key={row.label} className="rc-cyber-row transition-colors">
-                    <td className="py-4 pe-6 font-medium rc-cyber-primary-text">{row.label}</td>
+              <tbody>
+                {MOCK_DIFFS.map((row, idx) => (
+                  <tr
+                    key={row.label}
+                    className={`rc-cyber-row border-b rc-cyber-hairline transition-colors last:border-b-0 ${
+                      idx % 2 === 1 ? 'rc-cyber-row-alt' : ''
+                    }`}
+                  >
+                    <td className="py-4 pe-6 ps-4 font-medium rc-cyber-primary-text">{row.label}</td>
                     <td className="px-6 py-4 tabular-nums rc-cyber-muted">{row.previousValue}</td>
-                    <td className="py-4 ps-6 font-medium tabular-nums">
+                    <td className="py-4 pe-4 ps-6 font-medium tabular-nums">
                       <span
                         className={`inline-flex items-center gap-2 ${
                           row.changed ? 'rc-cyber-primary-text' : 'rc-cyber-muted'
                         }`}
                       >
                         {row.changed ? (
-                          <ArrowLeft className="h-3.5 w-3.5 text-[#ff167b]" strokeWidth={1.75} />
+                          <ArrowLeft className="rc-cyber-magenta-text h-3.5 w-3.5" strokeWidth={1.75} />
                         ) : null}
                         <span>{row.newValue}</span>
                       </span>
@@ -557,21 +584,21 @@ export function RemoteCommandCyberPreviewPage() {
             </div>
           </div>
 
-          <ol className="mt-6 divide-y divide-white/15 border-t rc-cyber-hairline">
+          <ol className="mt-6 border-t rc-cyber-hairline">
             {MOCK_LOGS.map((log) => (
               <li
                 key={log.id}
-                className="rc-cyber-row flex flex-col gap-2 py-4 transition-colors sm:flex-row sm:items-center sm:justify-between"
+                className="rc-cyber-row flex flex-col gap-2 border-b rc-cyber-hairline py-4 transition-colors last:border-b-0 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="flex items-start gap-3">
                   <span
                     aria-hidden="true"
                     className={`mt-2 h-1.5 w-1.5 shrink-0 ${
                       log.accent === 'magenta'
-                        ? 'bg-[#ff167b]'
+                        ? 'rc-cyber-dot-magenta'
                         : log.accent === 'cyan'
-                          ? 'bg-[#2ab4f5]'
-                          : 'bg-white/45'
+                          ? 'rc-cyber-dot-cyan'
+                          : 'rc-cyber-dot-neutral'
                     }`}
                   />
                   <div>
@@ -622,7 +649,7 @@ export function RemoteCommandCyberPreviewPage() {
               <button
                 type="button"
                 onClick={() => setShowJson((prev) => !prev)}
-                className="inline-flex h-8 items-center px-2 text-[11px] rc-cyber-muted transition-colors hover:text-white"
+                className="rc-cyber-nav-link inline-flex h-8 items-center px-2 text-[11px]"
               >
                 {showJson ? 'إخفاء' : 'عرض'}
               </button>
