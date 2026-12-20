@@ -5,22 +5,20 @@ import {
   ArrowRight,
   CheckCircle2,
   Clock,
+  ExternalLink,
   FileCode2,
-  History,
   RefreshCw,
   Send,
   Server,
   XCircle,
 } from 'lucide-react';
-import { ContentCard } from '@/components/cards';
 import {
   EmptyState,
   LoadingState,
   StatusBadge,
   type StatusType,
 } from '@/components/data-display';
-import { AppLayout, PageHeader } from '@/components/layout';
-import { Badge } from '@/components/ui/badge';
+import { AppLayout } from '@/components/layout';
 import { Button } from '@/components/ui/button';
 import { APP_NAV_ITEMS, navigateByNavId } from '@/config/navigation';
 import { ApiError } from '@/lib/api';
@@ -54,21 +52,32 @@ const subStatusLabels: Record<string, string> = {
   expired: 'منتهي',
 };
 
-const eventTypeLabels: Record<string, string> = {
-  'command.created': 'إنشاء الأمر وإدراجه في قائمة الإرسال',
-  'command.delivered': 'استلام الأمر وتأكيد وصوله من جهاز العميل',
-  'command.executed': 'تنفيذ الأمر واعتماده في جهاز العميل',
-  'command.failed': 'فشل تنفيذ الأمر في جهاز العميل',
-};
+function formatDate(value: string | null | undefined): string {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}/${month}/${day}`;
+}
 
 function formatDateTime(value: string | null | undefined): string {
   if (!value) return '—';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat('ar-LY', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(date);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  const seconds = String(date.getSeconds()).padStart(2, '0');
+  return `${year}/${month}/${day} · ${hours}:${minutes}:${seconds}`;
+}
+
+function toExternalDomainUrl(domain: string): string {
+  if (/^https?:\/\//i.test(domain)) return domain;
+  return `https://${domain}`;
 }
 
 interface ChangeDiffRow {
@@ -91,8 +100,8 @@ function buildSyncChanges(
     },
     {
       label: 'تاريخ انتهاء الاشتراك',
-      previousValue: previous ? formatDateTime(previous.expiresAt) : '—',
-      newValue: formatDateTime(current.expiresAt),
+      previousValue: previous ? formatDate(previous.expiresAt) : '—',
+      newValue: formatDate(current.expiresAt),
       changed: Boolean(previous && (previous.expiresAt ?? null) !== (current.expiresAt ?? null)),
     },
     {
@@ -135,6 +144,15 @@ export function RemoteCommandDetailsPage({ commandId }: RemoteCommandDetailsPage
   const [command, setCommand] = React.useState<RemoteCommandRecord | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const jsonSectionRef = React.useRef<HTMLElement | null>(null);
+  const jsonDetailsRef = React.useRef<HTMLDetailsElement | null>(null);
+
+  const handleJumpToJson = React.useCallback(() => {
+    if (jsonDetailsRef.current) {
+      jsonDetailsRef.current.open = true;
+    }
+    jsonSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, []);
 
   const loadDetails = React.useCallback(async () => {
     setIsLoading(true);
@@ -169,42 +187,44 @@ export function RemoteCommandDetailsPage({ commandId }: RemoteCommandDetailsPage
     ? [
         {
           id: 'created',
-          title: 'إنشاء الأمر',
+          code: 'CREATED',
+          title: 'إنشاء الأمر وإدراجه في قائمة الإرسال',
           time: command.createdAt,
           done: true,
           failed: false,
-          icon: <Clock className="h-4 w-4" />,
+          icon: <Clock className="h-3.5 w-3.5" />,
         },
         {
           id: 'sent',
+          code: 'DISPATCHED',
           title: 'إرسال الأمر إلى الجهاز المحلي',
           time: command.sentAt,
           done: Boolean(command.sentAt),
           failed: false,
-          icon: <Send className="h-4 w-4" />,
+          icon: <Send className="h-3.5 w-3.5" />,
         },
         {
           id: 'delivered',
+          code: 'DELIVERED',
           title: 'استلام الأمر وتأكيد الوصول',
           time: command.deliveredAt,
           done: Boolean(command.deliveredAt),
           failed: false,
-          icon: <CheckCircle2 className="h-4 w-4" />,
+          icon: <CheckCircle2 className="h-3.5 w-3.5" />,
         },
         {
           id: 'final',
+          code: command.status === 'failed' ? 'FAILED' : 'EXECUTED',
           title:
-            command.status === 'failed'
-              ? 'فشل تنفيذ الأمر'
-              : 'تنفيذ الأمر واعتماده',
+            command.status === 'failed' ? 'فشل تنفيذ الأمر' : 'تنفيذ الأمر واعتماده محلياً',
           time: command.executedAt,
           done: command.status === 'executed',
           failed: command.status === 'failed',
           icon:
             command.status === 'failed' ? (
-              <XCircle className="h-4 w-4" />
+              <XCircle className="h-3.5 w-3.5" />
             ) : (
-              <CheckCircle2 className="h-4 w-4" />
+              <CheckCircle2 className="h-3.5 w-3.5" />
             ),
         },
       ]
@@ -217,31 +237,131 @@ export function RemoteCommandDetailsPage({ commandId }: RemoteCommandDetailsPage
       brandTitle="إدارة الاشتراكات السحابية"
       onSelectNav={navigateByNavId}
     >
-      <div className="mx-auto max-w-5xl space-y-6">
-        <PageHeader
-          title={command ? `الأمر #${command.id}` : `الأمر #${commandId}`}
-          description="سجل تفاصيل الأمر المرسل، التعديلات المطبّقة، والخط الزمني لحالة التنفيذ."
-          actions={
-            <div className="flex items-center gap-2">
-              <Button variant="outline" onClick={() => void loadDetails()} disabled={isLoading}>
-                <RefreshCw className="h-4 w-4" />
-                <span>تحديث</span>
-              </Button>
-              <Button variant="outline" asChild>
-                <a href="/remote-commands">
-                  <ArrowRight className="h-4 w-4" />
-                  <span>العودة إلى الأوامر</span>
-                </a>
-              </Button>
+      <div className="w-full space-y-10 pb-8">
+        {/* Hero Editorial Header */}
+        <section className="space-y-7 pt-1">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+            <div className="min-w-0 space-y-4">
+              <div className="space-y-2">
+                <h1 className="text-[clamp(1.75rem,3vw,2.6rem)] font-bold leading-tight tracking-tight text-foreground">
+                  {command ? `أمر ${commandTypeLabelMap[command.commandType]}` : 'تفاصيل الأمر عن بُعد'}
+                </h1>
+                {command && (
+                  <p className="text-sm text-muted-foreground">
+                    العميل:{' '}
+                    <span className="font-semibold text-foreground">{command.clientName}</span>
+                  </p>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Button
+                  variant="outline"
+                  size="lg"
+                  className="h-11 px-5 text-[13px] font-medium"
+                  onClick={() => void loadDetails()}
+                  disabled={isLoading}
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+                  <span>تحديث</span>
+                </Button>
+                {command && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    className="h-11 border-info/50 px-5 text-[13px] font-medium text-info hover:border-info hover:bg-info/10 hover:text-info"
+                    onClick={handleJumpToJson}
+                  >
+                    <FileCode2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    <span>عرض JSON</span>
+                  </Button>
+                )}
+                <Button
+                  variant="outline"
+                  size="lg"
+                  className="h-11 border-border px-5 text-[13px] font-medium text-muted-foreground hover:border-foreground/40 hover:text-foreground"
+                  asChild
+                >
+                  <a href="/remote-commands">
+                    <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    <span>العودة إلى الأوامر</span>
+                  </a>
+                </Button>
+              </div>
             </div>
-          }
-        />
+
+            {/* Bare Giant Gradient Command Numeral + Prominent Status */}
+            <div className="flex shrink-0 flex-col items-start gap-3 self-start lg:items-end lg:self-center">
+              <div
+                dir="ltr"
+                className="hero-numeral pb-0.5 text-[clamp(4rem,8.5vw,7rem)] leading-[1.0] tracking-[0.22em]"
+              >
+                {command ? command.id : commandId}
+              </div>
+              {statusInfo && (
+                <StatusBadge
+                  status={statusInfo.status}
+                  label={statusInfo.label}
+                  className="text-lg sm:text-xl [&_svg]:h-[22px] [&_svg]:w-[22px]"
+                />
+              )}
+            </div>
+          </div>
+
+          {/* 3-Column Hairline Metadata Strip */}
+          {command && statusInfo && (
+            <div className="border-t border-border pt-6">
+              <dl className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-3 sm:divide-x sm:divide-x-reverse sm:divide-border">
+                <div className="sm:pe-6">
+                  <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+                    نوع الأمر
+                  </dt>
+                  <dd className="mt-2 text-sm font-semibold text-foreground">
+                    {commandTypeLabelMap[command.commandType]}
+                  </dd>
+                </div>
+                <div className="sm:px-6">
+                  <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+                    رقم الاشتراك
+                  </dt>
+                  <dd className="mt-2">
+                    <a
+                      href={`/subscriptions/${command.subscriptionId}`}
+                      dir="ltr"
+                      className="font-numeral inline-block text-xl leading-none tabular-nums text-info transition-opacity hover:opacity-80"
+                    >
+                      #{command.subscriptionId}
+                    </a>
+                  </dd>
+                </div>
+                <div className="sm:ps-6">
+                  <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+                    الدومين المرتبط
+                  </dt>
+                  <dd className="mt-2">
+                    <a
+                      href={toExternalDomainUrl(command.domain)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      dir="ltr"
+                      className="inline-flex items-center gap-1.5 font-mono text-sm font-medium text-foreground transition-colors hover:text-info"
+                    >
+                      <span>{command.domain}</span>
+                      <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-70" />
+                    </a>
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          )}
+        </section>
 
         {isLoading ? (
-          <LoadingState label="جارٍ تحميل تفاصيل الأمر..." />
-        ) : errorMessage || !command ? (
+          <LoadingState variant="skeleton" rows={6} />
+        ) : errorMessage || !command || !statusInfo ? (
           <EmptyState
-            icon={<AlertCircle className="h-6 w-6 text-destructive" />}
+            icon={<AlertCircle className="h-5 w-5 text-destructive" />}
             title="تعذر عرض تفاصيل الأمر"
             description={errorMessage || 'الأمر غير موجود.'}
             action={
@@ -251,127 +371,170 @@ export function RemoteCommandDetailsPage({ commandId }: RemoteCommandDetailsPage
             }
           />
         ) : (
-          <div className="space-y-6">
-            <div className="grid gap-6 lg:grid-cols-12">
+          <div className="space-y-14 pt-6">
+            {/* 2-Column Open Editorial Split: Metadata + Timeline */}
+            <div className="grid gap-12 lg:grid-cols-12 lg:gap-14">
               {/* Client & Subscription Info */}
-              <ContentCard
-                className="lg:col-span-5"
-                title="بيانات العميل والاشتراك"
-                icon={<Server className="h-4 w-4" />}
-                actions={
-                  statusInfo ? (
-                    <StatusBadge status={statusInfo.status} label={statusInfo.label} />
-                  ) : null
-                }
-              >
-                <dl className="space-y-4 text-sm">
-                  <div>
+              <section className="space-y-5 lg:col-span-5">
+                <div className="flex items-center justify-between border-b border-border pb-3">
+                  <h2 className="inline-flex items-center gap-2 text-base font-bold text-foreground">
+                    <Server className="h-4 w-4 text-info" strokeWidth={1.75} />
+                    <span>بيانات العميل والاشتراك</span>
+                  </h2>
+                  <StatusBadge status={statusInfo.status} label={statusInfo.label} />
+                </div>
+
+                <dl className="text-sm">
+                  <div className="table-row-hover flex items-center justify-between gap-4 px-3.5 py-4">
                     <dt className="text-xs text-muted-foreground">اسم العميل</dt>
-                    <dd className="mt-1 font-semibold text-foreground">{command.clientName}</dd>
+                    <dd className="font-semibold text-foreground">{command.clientName}</dd>
                   </div>
-                  <div>
+                  <div className="table-row-alt table-row-hover flex items-center justify-between gap-4 px-3.5 py-4">
                     <dt className="text-xs text-muted-foreground">نوع الأمر</dt>
-                    <dd className="mt-1">
-                      <Badge variant="outline">
-                        {commandTypeLabelMap[command.commandType]}
-                      </Badge>
+                    <dd className="font-medium text-foreground">
+                      {commandTypeLabelMap[command.commandType]}
                     </dd>
                   </div>
-                  <div>
+                  <div className="table-row-hover flex items-center justify-between gap-4 px-3.5 py-4">
+                    <dt className="text-xs text-muted-foreground">المعرّف التقني</dt>
+                    <dd dir="ltr" className="font-mono text-xs text-muted-foreground">
+                      {command.commandType}
+                    </dd>
+                  </div>
+                  <div className="table-row-alt table-row-hover flex items-center justify-between gap-4 px-3.5 py-4">
                     <dt className="text-xs text-muted-foreground">الدومين المرتبط</dt>
-                    <dd className="mt-1 text-start font-medium text-foreground">
-                      <span dir="ltr" className="inline-block">
-                        {command.domain}
-                      </span>
+                    <dd>
+                      <a
+                        href={toExternalDomainUrl(command.domain)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        dir="ltr"
+                        className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-info hover:underline"
+                      >
+                        <span>{command.domain}</span>
+                        <ExternalLink className="h-3 w-3 shrink-0" />
+                      </a>
                     </dd>
                   </div>
-                  <div>
+                  <div className="table-row-hover flex items-center justify-between gap-4 px-3.5 py-4">
                     <dt className="text-xs text-muted-foreground">رقم الاشتراك</dt>
-                    <dd className="mt-1 font-mono text-foreground">#{command.subscriptionId}</dd>
+                    <dd dir="ltr" className="font-mono text-xs font-semibold text-foreground">
+                      #{command.subscriptionId}
+                    </dd>
+                  </div>
+                  <div className="table-row-alt table-row-hover flex items-center justify-between gap-4 px-3.5 py-4">
+                    <dt className="text-xs text-muted-foreground">تاريخ الإنشاء</dt>
+                    <dd dir="ltr" className="font-mono text-xs tabular-nums text-muted-foreground">
+                      {formatDateTime(command.createdAt)}
+                    </dd>
                   </div>
                 </dl>
-              </ContentCard>
+              </section>
 
               {/* Timeline */}
-              <ContentCard
-                className="lg:col-span-7"
-                title="الخط الزمني للأمر"
-                description="تتبع مراحل الإرسال والاستلام والتنفيذ لدى جهاز العميل."
-                icon={<Clock className="h-4 w-4" />}
-              >
-                <ol className="relative space-y-5 border-s-2 border-border ps-6">
-                  {timelineSteps.map((step) => (
-                    <li key={step.id} className="relative">
+              <section className="space-y-5 lg:col-span-7">
+                <div className="border-b border-border pb-3">
+                  <h2 className="inline-flex items-center gap-2 text-base font-bold text-foreground">
+                    <Clock className="h-4 w-4 text-info" strokeWidth={1.75} />
+                    <span>الخط الزمني للأمر</span>
+                  </h2>
+                </div>
+
+                <ol className="relative space-y-2 border-s border-border ps-7">
+                  {timelineSteps.map((step, idx) => (
+                    <li
+                      key={step.id}
+                      className={`table-row-hover relative px-4 py-4 ${
+                        idx % 2 === 1 ? 'table-row-alt' : ''
+                      }`}
+                    >
                       <span
-                        className={`absolute -start-[33px] top-0.5 flex h-6 w-6 items-center justify-center rounded-full border ${
+                        className={`absolute -start-[41px] top-4 flex h-7 w-7 items-center justify-center rounded-none border ${
                           step.failed
-                            ? 'border-destructive bg-destructive text-destructive-foreground'
+                            ? 'border-[hsl(var(--status-error))] bg-[hsl(var(--status-error))] text-white'
                             : step.done
-                              ? 'border-primary bg-primary text-primary-foreground'
+                              ? 'border-info bg-background text-info'
                               : 'border-border bg-background text-muted-foreground'
                         }`}
                       >
                         {step.icon}
                       </span>
-                      <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between">
-                        <p
-                          className={`text-sm font-semibold ${
-                            step.failed
-                              ? 'text-destructive'
-                              : step.done
-                                ? 'text-foreground'
-                                : 'text-muted-foreground'
-                          }`}
+                      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="space-y-0.5">
+                          <span className="font-mono text-[10px] tracking-[0.14em] text-muted-foreground">
+                            {step.code}
+                          </span>
+                          <p
+                            className={`text-sm font-semibold ${
+                              step.failed
+                                ? 'text-[hsl(var(--status-error))]'
+                                : step.done
+                                  ? 'text-foreground'
+                                  : 'text-muted-foreground'
+                            }`}
+                          >
+                            {step.title}
+                          </p>
+                        </div>
+                        <span
+                          dir="ltr"
+                          className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground"
                         >
-                          {step.title}
-                        </p>
-                        <span className="text-xs text-muted-foreground">
                           {step.time ? formatDateTime(step.time) : 'لم يتم بعد'}
                         </span>
                       </div>
                     </li>
                   ))}
                 </ol>
-              </ContentCard>
+              </section>
             </div>
 
             {/* Changes Comparison */}
-            <ContentCard
-              title="التعديلات المطبّقة في هذا الأمر"
-              description={
-                isSync
-                  ? command.previousPayload
-                    ? 'مقارنة بين القيم السابقة والقيم الجديدة المعتمدة.'
-                    : 'القيم المعتمدة للاشتراك عند إصدار هذا الأمر.'
-                  : 'تفاصيل قرار الإيقاف الفوري المرسل إلى جهاز العميل.'
-              }
-            >
+            <section className="space-y-5">
+              <div className="border-b border-border pb-3">
+                <h2 className="text-base font-bold text-foreground">
+                  التعديلات المطبّقة في هذا الأمر
+                </h2>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {isSync
+                    ? command.previousPayload
+                      ? 'مقارنة بين القيم السابقة والقيم الجديدة المعتمدة.'
+                      : 'القيم المعتمدة للاشتراك عند إصدار هذا الأمر.'
+                    : 'تفاصيل قرار الإيقاف الفوري المرسل إلى جهاز العميل.'}
+                </p>
+              </div>
+
               {command.errorMessage ? (
-                <div className="mb-4 flex items-start gap-2.5 rounded-lg border border-destructive/40 bg-destructive-subtle p-4 text-sm text-destructive-subtle-foreground">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <div>
-                    <p className="font-semibold">سبب تعذر التنفيذ لدى العميل</p>
-                    <p className="mt-1">{command.errorMessage}</p>
+                <div className="flex items-start gap-3 border border-border border-s-2 border-s-destructive bg-destructive/[0.05] px-5 py-4 text-sm">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--status-error))]" />
+                  <div className="space-y-1">
+                    <p className="font-bold text-[hsl(var(--status-error))]">
+                      سبب تعذر التنفيذ لدى العميل
+                    </p>
+                    <p className="text-foreground">{command.errorMessage}</p>
                   </div>
                 </div>
               ) : null}
 
               {isSync ? (
-                <div className="overflow-x-auto rounded-lg border border-border">
+                <div className="overflow-x-auto">
                   <table className="w-full text-start text-sm">
-                    <thead className="border-b border-border bg-muted/40 text-xs text-muted-foreground">
+                    <thead className="border-b border-border text-xs text-muted-foreground">
                       <tr>
-                        <th className="px-4 py-2.5 text-start font-medium">البند</th>
-                        <th className="px-4 py-2.5 text-start font-medium">القيمة السابقة</th>
-                        <th className="px-4 py-2.5 text-start font-medium">القيمة الجديدة</th>
+                        <th className="px-4 py-3 text-start font-medium">البند</th>
+                        <th className="px-4 py-3 text-start font-medium">القيمة السابقة</th>
+                        <th className="px-4 py-3 text-start font-medium">القيمة الجديدة</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-border">
-                      {syncChanges.map((row) => (
-                        <tr key={row.label}>
-                          <td className="px-4 py-3 font-medium text-foreground">{row.label}</td>
-                          <td className="px-4 py-3 text-muted-foreground">{row.previousValue}</td>
-                          <td className="px-4 py-3 font-semibold text-foreground">
+                    <tbody>
+                      {syncChanges.map((row, idx) => (
+                        <tr
+                          key={row.label}
+                          className={`table-row-hover ${idx % 2 === 1 ? 'table-row-alt' : ''}`}
+                        >
+                          <td className="px-4 py-4 font-medium text-foreground">{row.label}</td>
+                          <td className="px-4 py-4 text-muted-foreground">{row.previousValue}</td>
+                          <td className="px-4 py-4 font-semibold text-foreground">
                             <span className="inline-flex items-center gap-1.5">
                               {row.changed ? (
                                 <ArrowLeft className="h-3.5 w-3.5 text-primary" />
@@ -385,63 +548,34 @@ export function RemoteCommandDetailsPage({ commandId }: RemoteCommandDetailsPage
                   </table>
                 </div>
               ) : (
-                <div className="rounded-lg border border-border bg-muted/30 p-4 text-sm text-foreground">
-                  <span className="font-semibold">الإجراء: </span>
+                <div className="border border-border border-s-2 border-s-destructive bg-destructive/[0.04] px-5 py-4 text-sm text-foreground">
+                  <span className="font-bold text-[hsl(var(--status-error))]">الإجراء: </span>
                   إيقاف فوري للخدمة على جهاز العميل — السبب:{' '}
                   {(command.payload as Partial<KillSwitchPayload>).reason || 'تعليق الاشتراك'}
                 </div>
               )}
-            </ContentCard>
+            </section>
 
-            {/* Workflow Event Logs */}
-            <ContentCard
-              title="سجل الأحداث المرتبطة"
-              icon={<History className="h-4 w-4" />}
-            >
-              {command.logs && command.logs.length > 0 ? (
-                <ol className="space-y-3">
-                  {command.logs.map((log) => (
-                    <li
-                      key={log.id}
-                      className="flex flex-col gap-1 rounded-lg border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="space-y-0.5">
-                        <p className="text-sm font-semibold text-foreground">
-                          {eventTypeLabels[log.eventType] ?? log.eventType}
-                        </p>
-                        {log.message ? (
-                          <p className="text-xs text-muted-foreground">{log.message}</p>
-                        ) : null}
-                      </div>
-                      <span className="shrink-0 text-xs text-muted-foreground">
-                        {formatDateTime(log.createdAt)}
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  لا توجد أحداث مسجلة لهذا الأمر بعد.
-                </p>
-              )}
-            </ContentCard>
-
-            <ContentCard
-              title="البيانات التقنية (JSON)"
-              icon={<FileCode2 className="h-4 w-4" />}
-            >
-              <details>
-                <summary className="cursor-pointer text-xs font-medium text-primary hover:underline">
+            {/* Technical JSON */}
+            <section ref={jsonSectionRef} id="command-json" className="scroll-mt-6 space-y-4">
+              <div className="border-b border-border pb-3">
+                <h2 className="inline-flex items-center gap-2 text-base font-bold text-foreground">
+                  <FileCode2 className="h-4 w-4 text-info" strokeWidth={1.75} />
+                  <span>البيانات التقنية (JSON)</span>
+                </h2>
+              </div>
+              <details ref={jsonDetailsRef}>
+                <summary className="cursor-pointer text-xs font-semibold text-info hover:underline">
                   عرض / إخفاء المحتوى التقني
                 </summary>
                 <pre
                   dir="ltr"
-                  className="mt-3 max-h-72 overflow-auto rounded-md bg-muted p-4 text-xs text-foreground"
+                  className="mt-4 max-h-80 overflow-auto border border-border bg-muted/40 p-5 font-mono text-xs leading-relaxed text-foreground"
                 >
                   {JSON.stringify(command.payload, null, 2)}
                 </pre>
               </details>
-            </ContentCard>
+            </section>
           </div>
         )}
       </div>
