@@ -1,4 +1,5 @@
 export { FormField, type FormFieldProps } from './FormField';
+export { DatePicker, type DatePickerProps } from './DatePicker';
 export { Input, type InputProps } from '@/components/ui/input';
 export { Textarea, type TextareaProps } from '@/components/ui/textarea';
 export { Label } from '@/components/ui/label';

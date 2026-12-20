@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Check, Copy, Search, Sparkles } from 'lucide-react';
 import {
+  DatePicker,
   FormField,
   Input,
   Label,
@@ -148,7 +149,7 @@ export function SubscriptionForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-5">
+    <form onSubmit={handleSubmit} noValidate className="space-y-8">
       {apiError && (
         <Alert variant="destructive">
           <AlertDescription>{apiError}</AlertDescription>
@@ -156,8 +157,18 @@ export function SubscriptionForm({
       )}
 
       {/* General Information */}
-      <section className="space-y-4 rounded-card border bg-muted/20 p-4">
-        <h3 className="text-sm font-semibold text-foreground">المعلومات العامة</h3>
+      <section className="space-y-5 border-t border-border pt-7">
+        <div className="space-y-1">
+          <p className="text-start">
+            <span
+              dir="ltr"
+              className="inline-block font-mono text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground"
+            >
+              GENERAL INFORMATION
+            </span>
+          </p>
+          <h3 className="text-base font-semibold text-foreground">المعلومات العامة</h3>
+        </div>
 
         <FormField
           id="subscription-client-search"
@@ -393,24 +404,32 @@ export function SubscriptionForm({
           </FormField>
 
           <FormField id="subscription-starts-at" label="تاريخ البداية" error={serverErrors?.startsAt}>
-            <Input
+            <DatePicker
               id="subscription-starts-at"
-              type="date"
-              dir="ltr"
-              className="text-end"
+              aria-label="تاريخ البداية"
               value={values.startsAt}
-              onChange={(e) => setValues((prev) => ({ ...prev, startsAt: e.target.value }))}
+              onChange={(nextValue) => setValues((prev) => ({ ...prev, startsAt: nextValue }))}
               disabled={isSubmitting}
             />
           </FormField>
         </div>
       </section>
 
+      {/* Independent Services — side-by-side on wide screens in create mode */}
+      <div className={cn('grid gap-8 border-t border-border pt-7', mode === 'create' && 'lg:grid-cols-2 lg:gap-12')}>
       {/* LAN Service */}
-      <section className="space-y-4 rounded-card border bg-muted/20 p-4">
+      <section className="space-y-5">
         <div className="flex items-center justify-between gap-4">
-          <div className="space-y-0.5">
-            <Label htmlFor="subscription-lan-enabled" className="text-sm font-semibold">
+          <div className="space-y-1">
+            <p className="text-start">
+              <span
+                dir="ltr"
+                className="inline-block font-mono text-[10px] font-medium uppercase tracking-[0.2em] text-info"
+              >
+                LAN SERVICE
+              </span>
+            </p>
+            <Label htmlFor="subscription-lan-enabled" className="text-base font-semibold">
               خدمة الشبكة المحلية (LAN)
             </Label>
             <p className="text-xs text-muted-foreground">
@@ -453,10 +472,18 @@ export function SubscriptionForm({
       </section>
 
       {/* WAN Service */}
-      <section className="space-y-4 rounded-card border bg-muted/20 p-4">
+      <section className={cn('space-y-5', mode === 'create' ? 'border-t border-border pt-7 lg:border-s lg:border-t-0 lg:ps-10 lg:pt-0' : 'border-t border-border pt-7')}>
         <div className="flex items-center justify-between gap-4">
-          <div className="space-y-0.5">
-            <Label htmlFor="subscription-wan-enabled" className="text-sm font-semibold">
+          <div className="space-y-1">
+            <p className="text-start">
+              <span
+                dir="ltr"
+                className="inline-block font-mono text-[10px] font-medium uppercase tracking-[0.2em] text-primary"
+              >
+                WAN SERVICE
+              </span>
+            </p>
+            <Label htmlFor="subscription-wan-enabled" className="text-base font-semibold">
               خدمة الربط الخارجي (WAN)
             </Label>
             <p className="text-xs text-muted-foreground">
@@ -486,14 +513,12 @@ export function SubscriptionForm({
               !values.wanEnabled ? 'يُطلب تاريخ الانتهاء فقط عند تفعيل خدمة WAN.' : undefined
             }
           >
-            <Input
+            <DatePicker
               id="subscription-expires-at"
-              type="date"
-              dir="ltr"
-              className="text-end"
+              aria-label="تاريخ الانتهاء"
               value={values.expiresAt}
-              onChange={(e) => {
-                setValues((prev) => ({ ...prev, expiresAt: e.target.value }));
+              onChange={(nextValue) => {
+                setValues((prev) => ({ ...prev, expiresAt: nextValue }));
                 if (errors.expiresAt) setErrors((prev) => ({ ...prev, expiresAt: undefined }));
               }}
               disabled={isSubmitting || !values.wanEnabled}
@@ -561,16 +586,39 @@ export function SubscriptionForm({
           </FormField>
         </div>
       </section>
+      </div>
 
-      <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+      <div
+        className={
+          onCancel
+            ? 'grid grid-cols-12 gap-3 border-t border-border pt-6'
+            : 'grid grid-cols-1 border-t border-border pt-6'
+        }
+      >
+        <Button
+          type="submit"
+          size="lg"
+          isLoading={isSubmitting}
+          className={
+            onCancel
+              ? 'col-span-8 h-12 w-full text-sm font-semibold tracking-[0.02em]'
+              : 'h-12 w-full text-sm font-semibold tracking-[0.02em]'
+          }
+        >
+          {submitLabel}
+        </Button>
         {onCancel && (
-          <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
+          <Button
+            type="button"
+            size="lg"
+            variant="outline"
+            onClick={onCancel}
+            disabled={isSubmitting}
+            className="col-span-4 h-12 w-full border-primary-border text-sm text-muted-foreground hover:border-primary hover:bg-primary-subtle/40 hover:text-foreground"
+          >
             إلغاء
           </Button>
         )}
-        <Button type="submit" isLoading={isSubmitting}>
-          {submitLabel}
-        </Button>
       </div>
     </form>
   );

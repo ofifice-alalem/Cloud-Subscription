@@ -1,8 +1,7 @@
 import * as React from 'react';
-import { ArrowRight, CreditCard, Layers, Palette, Users } from 'lucide-react';
-import { ContentCard } from '@/components/cards';
+import { ArrowRight } from 'lucide-react';
 import { LoadingState } from '@/components/data-display';
-import { AppLayout, PageHeader, type NavItem } from '@/components/layout';
+import { AppLayout } from '@/components/layout';
 import { SubscriptionForm } from '@/components/subscriptions';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
@@ -106,24 +105,34 @@ export function SubscriptionCreatePage() {
       onSelectNav={navigateByNavId}
       brandTitle="إدارة الاشتراكات السحابية"
     >
-      <div className="mx-auto max-w-4xl space-y-6">
-        <PageHeader
-          title="إضافة اشتراك جديد"
-          description="أنشئ اشتراكاً واحداً للعميل وحدد إعدادات خدمتي LAN وWAN بشكل مستقل."
-          actions={
-            <Button variant="outline" asChild>
-              <a href="/subscriptions">
-                <ArrowRight className="h-4 w-4" />
-                <span>العودة إلى الاشتراكات</span>
-              </a>
-            </Button>
-          }
-        />
+      <div className="space-y-8">
+        {/* Flat Editorial Hero Header matching /clients & /subscriptions */}
+        <section className="flex flex-col gap-5 pt-2 sm:flex-row sm:items-end sm:justify-between">
+          <div className="space-y-3">
+            <p
+              dir="ltr"
+              className="inline-block font-mono text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground"
+            >
+              NEW SUBSCRIPTION
+            </p>
+            <h1 className="text-[clamp(1.85rem,3.4vw,2.5rem)] font-semibold leading-[1.1] tracking-[-0.02em] text-foreground">
+              إضافة اشتراك جديد
+            </h1>
+            <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
+              أنشئ اشتراكاً واحداً للعميل وحدد إعدادات خدمتي LAN وWAN بشكل مستقل.
+            </p>
+          </div>
 
-        <ContentCard
-          title="بيانات الاشتراك والخدمات"
-          description="ابحث عن العميل بالاسم ثم أكمل بيانات الربط وإعدادات الشبكة."
-        >
+          <Button variant="outline" size="lg" className="h-11 shrink-0 px-6" asChild>
+            <a href="/subscriptions">
+              <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
+              <span>العودة إلى الاشتراكات</span>
+            </a>
+          </Button>
+        </section>
+
+        {/* Open Seamless Form Surface (no nested outer ContentCard box) */}
+        <section className="pb-6">
           {isLoadingClients ? (
             <LoadingState variant="skeleton" rows={5} />
           ) : (
@@ -138,7 +147,7 @@ export function SubscriptionCreatePage() {
               onCancel={() => window.location.assign('/subscriptions')}
             />
           )}
-        </ContentCard>
+        </section>
       </div>
     </AppLayout>
   );

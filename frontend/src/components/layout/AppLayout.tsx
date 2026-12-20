@@ -28,7 +28,7 @@ export function AppLayout({
   const [mobileOpen, setMobileOpen] = React.useState(false);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-transparent text-foreground">
+    <div className="fixed inset-0 flex overflow-hidden bg-transparent text-foreground">
       <Sidebar
         items={navItems}
         activeId={activeNavId}

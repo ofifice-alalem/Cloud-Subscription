@@ -6,6 +6,7 @@
 
 @layer base {
   :root {
+    color-scheme: light;
     /* MIRAGE / Retro Cyberpunk — Light Editorial Mode */
     --background: 220 33% 97%;
     --shell: 220 33% 97%;
@@ -136,6 +137,7 @@
 
   /* MIRAGE / Retro Cyberpunk — Dark Obsidian Mode (slightly lifted for clarity) */
   .dark {
+    color-scheme: dark;
     --background: 218 28% 8%;
     --shell: 218 28% 8%;
     --foreground: 216 45% 97%;
@@ -283,6 +285,15 @@
 
   *::-webkit-scrollbar-thumb:hover {
     background-color: hsl(var(--primary) / 0.9);
+  }
+
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill {
+    -webkit-text-fill-color: hsl(var(--foreground));
+    -webkit-box-shadow: 0 0 0 1000px hsl(var(--card)) inset;
+    transition: background-color 5000s ease-in-out 0s;
   }
 }
 
