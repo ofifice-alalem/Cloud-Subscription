@@ -63,7 +63,7 @@ export function AppLayout({
         onOpenMobileMenu={() => setMobileOpen(true)}
       />
 
-      <MainContent>{children}</MainContent>
+      <MainContent brandTitle={brandTitle}>{children}</MainContent>
 
       {/* Mobile Navigation Drawer (< lg) */}
       <Drawer open={mobileOpen} onOpenChange={setMobileOpen}>
