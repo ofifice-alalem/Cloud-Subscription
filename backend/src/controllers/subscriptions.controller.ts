@@ -91,6 +91,8 @@ function formatSubscriptionResponse(
     maxLanDevices: record.package.maxLanDevices,
     wanEnabled: record.package.wanEnabled,
     checkIntervalMinutes: record.package.checkIntervalMinutes,
+    aiAssistantEnabled: record.package.aiAssistantEnabled,
+    aiAssistantExpiresAt: record.package.aiAssistantExpiresAt,
     isActive: record.package.isActive,
     lastCommand: latestCmd
       ? {
@@ -319,6 +321,19 @@ export async function updateClientSubscription(req: Request, res: Response): Pro
         });
       }
 
+      const nextAiAssistantEnabled =
+        validation.data.package.aiAssistantEnabled ?? existing.package.aiAssistantEnabled;
+      const nextAiAssistantExpiresAt =
+        validation.data.package.aiAssistantExpiresAt !== undefined
+          ? validation.data.package.aiAssistantExpiresAt
+          : existing.package.aiAssistantExpiresAt;
+
+      if (nextAiAssistantEnabled && !nextAiAssistantExpiresAt) {
+        throw new HttpError(400, 'Validation failed', {
+          aiAssistantExpiresAt: 'aiAssistantExpiresAt is required when AI Assistant is enabled',
+        });
+      }
+
       const subInput = validation.data.subscription;
       const pkgInput = validation.data.package;
 
@@ -387,6 +402,13 @@ export async function updateClientSubscription(req: Request, res: Response): Pro
         (pkgInput.checkIntervalMinutes !== undefined &&
           pkgInput.checkIntervalMinutes !== existing.package.checkIntervalMinutes);
 
+      const aiAssistantChanged =
+        (pkgInput.aiAssistantEnabled !== undefined &&
+          pkgInput.aiAssistantEnabled !== existing.package.aiAssistantEnabled) ||
+        (pkgInput.aiAssistantExpiresAt !== undefined &&
+          (pkgInput.aiAssistantExpiresAt?.getTime() ?? null) !==
+            (existing.package.aiAssistantExpiresAt?.getTime() ?? null));
+
       const datesChanged =
         (subInput.startsAt !== undefined &&
           subInput.startsAt.getTime() !== existing.startsAt.getTime()) ||
@@ -412,6 +434,7 @@ export async function updateClientSubscription(req: Request, res: Response): Pro
         statusChangedOther ||
         lanChanged ||
         wanChanged ||
+        aiAssistantChanged ||
         datesChanged ||
         domainChanged ||
         activationCodeChanged

@@ -1,4 +1,4 @@
-import { Globe, Network, ShieldCheck, User } from 'lucide-react';
+import { Globe, Network, ShieldCheck, Sparkles, User } from 'lucide-react';
 import { InfoCard } from '@/components/cards';
 import { EmptyState, StatusBadge, type StatusType } from '@/components/data-display';
 import {
@@ -195,6 +195,32 @@ export function SubscriptionDetailsDrawer({
               {
                 label: 'مدة الفحص الدوري',
                 value: `${subscription.checkIntervalMinutes} دقيقة`,
+              },
+            ]}
+          />
+
+          <InfoCard
+            title="خدمة المساعد الذكي (AI Assistant)"
+            icon={<Sparkles className="h-4 w-4" />}
+            status={
+              <StatusBadge
+                status={subscription.aiAssistantEnabled ? 'active' : 'inactive'}
+                label={subscription.aiAssistantEnabled ? 'مفعّلة' : 'معطّلة'}
+              />
+            }
+            items={[
+              {
+                label: 'حالة الخدمة',
+                value: (
+                  <StatusBadge
+                    status={subscription.aiAssistantEnabled ? 'active' : 'inactive'}
+                    label={subscription.aiAssistantEnabled ? 'مفعّلة' : 'معطّلة'}
+                  />
+                ),
+              },
+              {
+                label: 'تاريخ انتهاء المساعد',
+                value: formatDate(subscription.aiAssistantExpiresAt),
               },
             ]}
           />

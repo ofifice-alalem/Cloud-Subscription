@@ -18,6 +18,8 @@ export interface CreateSubscriptionPayload {
   maxLanDevices: number;
   wanEnabled: boolean;
   checkIntervalMinutes: number;
+  aiAssistantEnabled: boolean;
+  aiAssistantExpiresAt: string | null;
 }
 
 export type UpdateSubscriptionPayload = Partial<CreateSubscriptionPayload> & {
@@ -61,6 +63,10 @@ function toPayload(values: SubscriptionFormValues): CreateSubscriptionPayload {
     maxLanDevices: values.maxLanDevices,
     wanEnabled: values.wanEnabled,
     checkIntervalMinutes: values.checkIntervalMinutes,
+    aiAssistantEnabled: values.aiAssistantEnabled,
+    aiAssistantExpiresAt: values.aiAssistantExpiresAt
+      ? toIsoDate(values.aiAssistantExpiresAt)
+      : null,
   };
 }
 

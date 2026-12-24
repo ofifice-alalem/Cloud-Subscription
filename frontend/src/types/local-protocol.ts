@@ -31,6 +31,10 @@ export interface SyncPackagePayload {
     enabled: boolean;
     checkIntervalMinutes: number;
   };
+  aiAssistant?: {
+    enabled: boolean;
+    expiresAt: string | null;
+  };
 }
 
 export interface KillSwitchPayload {
@@ -67,6 +71,10 @@ export interface SubscriptionSyncResponseData {
     wan: {
       enabled: boolean;
       checkIntervalMinutes: number;
+    };
+    aiAssistant?: {
+      enabled: boolean;
+      expiresAt: string | null;
     };
   };
   pendingCommandsCount: number;

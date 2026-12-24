@@ -118,6 +118,12 @@ export async function syncSubscription(req: Request, res: Response): Promise<voi
             enabled: ctx.package.wanEnabled,
             checkIntervalMinutes: ctx.package.checkIntervalMinutes,
           },
+          aiAssistant: {
+            enabled: ctx.package.aiAssistantEnabled,
+            expiresAt: ctx.package.aiAssistantExpiresAt
+              ? ctx.package.aiAssistantExpiresAt.toISOString()
+              : null,
+          },
         },
         pendingCommandsCount,
       },
@@ -515,12 +521,13 @@ export async function reportCommandExecuted(req: Request, res: Response): Promis
                   expiresAt?: string | null;
                   lan?: { enabled?: boolean; maxDevices?: number };
                   wan?: { enabled?: boolean; checkIntervalMinutes?: number };
+                  aiAssistant?: { enabled?: boolean; expiresAt?: string | null };
                 }
               | null
               | undefined;
 
             if (snap && typeof snap === 'object') {
-              if (snap.lan || snap.wan) {
+              if (snap.lan || snap.wan || snap.aiAssistant) {
                 await tx.package.update({
                   where: { id: ctx.package.id },
                   data: {
@@ -535,6 +542,16 @@ export async function reportCommandExecuted(req: Request, res: Response): Promis
                       : {}),
                     ...(typeof snap.wan?.checkIntervalMinutes === 'number'
                       ? { checkIntervalMinutes: snap.wan.checkIntervalMinutes }
+                      : {}),
+                    ...(typeof snap.aiAssistant?.enabled === 'boolean'
+                      ? { aiAssistantEnabled: snap.aiAssistant.enabled }
+                      : {}),
+                    ...(snap.aiAssistant?.expiresAt !== undefined
+                      ? {
+                          aiAssistantExpiresAt: snap.aiAssistant.expiresAt
+                            ? new Date(snap.aiAssistant.expiresAt)
+                            : null,
+                        }
                       : {}),
                   },
                 });

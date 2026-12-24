@@ -217,6 +217,7 @@ export function DatePicker({
           <div
             ref={popupRef}
             role="dialog"
+            data-datepicker-popup="true"
             dir="rtl"
             style={{
               position: 'fixed',
@@ -225,7 +226,7 @@ export function DatePicker({
               ...(coords.top !== undefined ? { top: `${coords.top}px` } : {}),
               ...(coords.bottom !== undefined ? { bottom: `${coords.bottom}px` } : {}),
             }}
-            className="glass-modal z-50 border-t-2 border-t-primary p-4 animate-in fade-in-0 zoom-in-95 duration-150"
+            className="glass-modal pointer-events-auto z-[60] border-t-2 border-t-primary p-4 animate-in fade-in-0 zoom-in-95 duration-150"
           >
             {/* Month / Year Navigation */}
             <div className="mb-3 flex items-center justify-between gap-2 border-b border-border pb-3">

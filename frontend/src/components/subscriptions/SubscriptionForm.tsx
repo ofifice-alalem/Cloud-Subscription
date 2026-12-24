@@ -38,6 +38,7 @@ interface FormErrors {
   domain?: string;
   activationCode?: string;
   expiresAt?: string;
+  aiAssistantExpiresAt?: string;
   maxLanDevices?: string;
   checkIntervalMinutes?: string;
 }
@@ -55,6 +56,8 @@ const defaultValues: SubscriptionFormValues = {
   maxLanDevices: 0,
   wanEnabled: false,
   checkIntervalMinutes: 60,
+  aiAssistantEnabled: false,
+  aiAssistantExpiresAt: '',
 };
 
 export function SubscriptionForm({
@@ -124,6 +127,9 @@ export function SubscriptionForm({
     }
     if (values.wanEnabled && !values.expiresAt) {
       nextErrors.expiresAt = 'تاريخ الانتهاء مطلوب عند تفعيل خدمة WAN.';
+    }
+    if (values.aiAssistantEnabled && !values.aiAssistantExpiresAt) {
+      nextErrors.aiAssistantExpiresAt = 'تاريخ الانتهاء مطلوب عند تفعيل خدمة المساعد الذكي.';
     }
     if (!Number.isInteger(values.maxLanDevices) || values.maxLanDevices < 0) {
       nextErrors.maxLanDevices = 'يجب أن يكون الحد الأقصى لأجهزة LAN رقماً صحيحاً (0 أو أكثر).';
@@ -578,6 +584,64 @@ export function SubscriptionForm({
         </div>
       </section>
       </div>
+
+      {/* AI Assistant Service — independent expiration date, works offline on localhost/LAN */}
+      <section className="space-y-5 border-t border-border pt-7">
+        <div className="flex items-center justify-between gap-4">
+          <div className="space-y-1">
+            <p className="text-start">
+              <span
+                dir="ltr"
+                className="inline-block font-mono text-[10px] font-medium uppercase tracking-[0.2em] text-success"
+              >
+                AI ASSISTANT
+              </span>
+            </p>
+            <Label htmlFor="subscription-ai-enabled" className="text-base font-semibold">
+              خدمة المساعد الذكي (AI Assistant)
+            </Label>
+            <p className="text-xs text-muted-foreground">
+              مدة اشتراك مستقلة عن خدمة WAN، وتعمل محلياً دون إنترنت حتى تاريخ الانتهاء المحدد.
+            </p>
+          </div>
+          <Switch
+            id="subscription-ai-enabled"
+            checked={values.aiAssistantEnabled}
+            onCheckedChange={(checked) => {
+              setValues((prev) => ({ ...prev, aiAssistantEnabled: checked }));
+              if (!checked && errors.aiAssistantExpiresAt) {
+                setErrors((prev) => ({ ...prev, aiAssistantExpiresAt: undefined }));
+              }
+            }}
+            disabled={isSubmitting}
+          />
+        </div>
+
+        <FormField
+          id="subscription-ai-expires-at"
+          label="تاريخ انتهاء المساعد الذكي"
+          required={values.aiAssistantEnabled}
+          error={errors.aiAssistantExpiresAt ?? serverErrors?.aiAssistantExpiresAt}
+          description={
+            !values.aiAssistantEnabled
+              ? 'يُطلب تاريخ الانتهاء فقط عند تفعيل خدمة المساعد الذكي.'
+              : 'مستقل تماماً عن تاريخ انتهاء خدمة WAN.'
+          }
+        >
+          <DatePicker
+            id="subscription-ai-expires-at"
+            aria-label="تاريخ انتهاء المساعد الذكي"
+            value={values.aiAssistantExpiresAt}
+            onChange={(nextValue) => {
+              setValues((prev) => ({ ...prev, aiAssistantExpiresAt: nextValue }));
+              if (errors.aiAssistantExpiresAt) {
+                setErrors((prev) => ({ ...prev, aiAssistantExpiresAt: undefined }));
+              }
+            }}
+            disabled={isSubmitting || !values.aiAssistantEnabled}
+          />
+        </FormField>
+      </section>
 
       <div
         className={

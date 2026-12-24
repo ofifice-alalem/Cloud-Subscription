@@ -56,6 +56,8 @@ export function SubscriptionFormDialog({
             maxLanDevices: subscription.maxLanDevices,
             wanEnabled: subscription.wanEnabled,
             checkIntervalMinutes: subscription.checkIntervalMinutes,
+            aiAssistantEnabled: subscription.aiAssistantEnabled,
+            aiAssistantExpiresAt: toDateInputValue(subscription.aiAssistantExpiresAt),
           }
         : undefined,
     [subscription]

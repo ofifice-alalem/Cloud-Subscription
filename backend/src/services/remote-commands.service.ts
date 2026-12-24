@@ -15,6 +15,10 @@ export function buildSyncPackagePayload(subscription: Subscription, pkg: Package
       enabled: pkg.wanEnabled,
       checkIntervalMinutes: pkg.checkIntervalMinutes,
     },
+    aiAssistant: {
+      enabled: pkg.aiAssistantEnabled,
+      expiresAt: pkg.aiAssistantExpiresAt ? pkg.aiAssistantExpiresAt.toISOString() : null,
+    },
   };
 }
 

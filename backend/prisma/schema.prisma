@@ -67,9 +67,11 @@ model Package {
   name                 String   @db.VarChar(191)
   lanEnabled           Boolean  @default(true) @map("lan_enabled")
   maxLanDevices        Int      @default(0) @map("max_lan_devices") @db.UnsignedInt
-  wanEnabled           Boolean  @default(false) @map("wan_enabled")
-  checkIntervalMinutes Int      @default(60) @map("check_interval_minutes") @db.UnsignedInt
-  isActive             Boolean  @default(true) @map("is_active")
+  wanEnabled           Boolean   @default(false) @map("wan_enabled")
+  checkIntervalMinutes Int       @default(60) @map("check_interval_minutes") @db.UnsignedInt
+  aiAssistantEnabled   Boolean   @default(false) @map("ai_assistant_enabled")
+  aiAssistantExpiresAt DateTime? @map("ai_assistant_expires_at") @db.DateTime(3)
+  isActive             Boolean   @default(true) @map("is_active")
   createdAt            DateTime @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt            DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
@@ -177,6 +179,8 @@ model ActivationRequest {
   maxLanDevices          Int                     @default(1) @map("max_lan_devices") @db.UnsignedInt
   wanEnabled             Boolean                 @default(true) @map("wan_enabled")
   checkIntervalMinutes   Int                     @default(15) @map("check_interval_minutes") @db.UnsignedInt
+  aiAssistantEnabled     Boolean                 @default(false) @map("ai_assistant_enabled")
+  aiAssistantExpiresAt   DateTime?               @map("ai_assistant_expires_at") @db.DateTime(3)
   subscriptionExpiresAt  DateTime?               @map("subscription_expires_at") @db.DateTime(3)
   clientId               Int?                    @map("client_id") @db.UnsignedInt
   subscriptionId         Int?                    @map("subscription_id") @db.UnsignedInt

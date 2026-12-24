@@ -245,6 +245,8 @@ export async function confirmLocalActivationRequest(req: Request, res: Response)
           maxLanDevices: record.maxLanDevices,
           wanEnabled: record.wanEnabled,
           checkIntervalMinutes: record.checkIntervalMinutes,
+          aiAssistantEnabled: record.aiAssistantEnabled,
+          aiAssistantExpiresAt: record.aiAssistantExpiresAt,
           isActive: true,
         },
       });
@@ -368,6 +370,10 @@ export async function listActivationRequests(_req: Request, res: Response): Prom
         maxLanDevices: row.maxLanDevices,
         wanEnabled: row.wanEnabled,
         checkIntervalMinutes: row.checkIntervalMinutes,
+        aiAssistantEnabled: row.aiAssistantEnabled,
+        aiAssistantExpiresAt: row.aiAssistantExpiresAt
+          ? row.aiAssistantExpiresAt.toISOString()
+          : null,
         subscriptionExpiresAt: row.subscriptionExpiresAt
           ? row.subscriptionExpiresAt.toISOString()
           : null,
@@ -415,6 +421,25 @@ export async function issueActivationCode(req: Request, res: Response): Promise<
     body.checkIntervalMinutes >= 1
       ? body.checkIntervalMinutes
       : 15;
+  const aiAssistantEnabled =
+    typeof body?.aiAssistantEnabled === 'boolean' ? body.aiAssistantEnabled : false;
+  let aiAssistantExpiresAt: Date | null = null;
+  if (typeof body?.aiAssistantExpiresAt === 'string' && body.aiAssistantExpiresAt.trim()) {
+    const parsedAiDate = new Date(body.aiAssistantExpiresAt);
+    if (Number.isNaN(parsedAiDate.getTime())) {
+      sendError(res, 400, 'aiAssistantExpiresAt must be a valid ISO date string', 'VALIDATION_ERROR');
+      return;
+    }
+    aiAssistantExpiresAt = parsedAiDate;
+  } else if (aiAssistantEnabled) {
+    sendError(
+      res,
+      400,
+      'aiAssistantExpiresAt is required when AI Assistant is enabled',
+      'VALIDATION_ERROR'
+    );
+    return;
+  }
 
   if (!domain) {
     sendError(res, 400, 'domain is required', 'VALIDATION_ERROR');
@@ -460,6 +485,8 @@ export async function issueActivationCode(req: Request, res: Response): Promise<
         maxLanDevices,
         wanEnabled,
         checkIntervalMinutes,
+        aiAssistantEnabled,
+        aiAssistantExpiresAt,
         subscriptionExpiresAt: subExpiresAt,
       },
     });

@@ -28,6 +28,8 @@ export interface Subscription {
   maxLanDevices: number;
   wanEnabled: boolean;
   checkIntervalMinutes: number;
+  aiAssistantEnabled: boolean;
+  aiAssistantExpiresAt: string | null;
   isActive: boolean;
   lastCommand?: {
     id: number;
@@ -61,4 +63,6 @@ export interface SubscriptionFormValues {
   maxLanDevices: number;
   wanEnabled: boolean;
   checkIntervalMinutes: number;
+  aiAssistantEnabled: boolean;
+  aiAssistantExpiresAt: string;
 }

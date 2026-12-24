@@ -19,6 +19,8 @@ export interface ActivationRequestRecord {
   maxLanDevices: number;
   wanEnabled: boolean;
   checkIntervalMinutes: number;
+  aiAssistantEnabled: boolean;
+  aiAssistantExpiresAt: string | null;
   subscriptionExpiresAt: string | null;
   clientId: number | null;
   subscriptionId: number | null;
@@ -33,4 +35,6 @@ export interface IssueActivationCodePayload {
   maxLanDevices: number;
   wanEnabled: boolean;
   checkIntervalMinutes: number;
+  aiAssistantEnabled?: boolean;
+  aiAssistantExpiresAt?: string | null;
 }

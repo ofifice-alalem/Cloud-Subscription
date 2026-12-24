@@ -18,6 +18,8 @@ export interface CreateSubscriptionInput {
     maxLanDevices: number;
     wanEnabled: boolean;
     checkIntervalMinutes: number;
+    aiAssistantEnabled: boolean;
+    aiAssistantExpiresAt: Date | null;
     isActive: boolean;
   };
 }
@@ -39,6 +41,8 @@ export interface UpdateSubscriptionInput {
     maxLanDevices?: number;
     wanEnabled?: boolean;
     checkIntervalMinutes?: number;
+    aiAssistantEnabled?: boolean;
+    aiAssistantExpiresAt?: Date | null;
     isActive?: boolean;
   };
 }
@@ -225,6 +229,16 @@ export function validateCreateSubscriptionInput(
   const maxLanDevices = parseNonNegativeInt(body.maxLanDevices, 'maxLanDevices', 0, errors) ?? 0;
   const checkIntervalMinutes =
     parseNonNegativeInt(body.checkIntervalMinutes, 'checkIntervalMinutes', 1, errors) ?? 60;
+  const aiAssistantEnabled =
+    parseBooleanValue(body.aiAssistantEnabled, 'aiAssistantEnabled', errors) ?? false;
+  const aiAssistantExpiresAt =
+    parseDateValue(
+      body.aiAssistantExpiresAt,
+      'aiAssistantExpiresAt',
+      aiAssistantEnabled,
+      errors,
+      !aiAssistantEnabled
+    ) ?? null;
   const isActive = parseBooleanValue(body.isActive, 'isActive', errors) ?? true;
 
   if (Object.keys(errors).length > 0) {
@@ -250,6 +264,8 @@ export function validateCreateSubscriptionInput(
         maxLanDevices,
         wanEnabled,
         checkIntervalMinutes,
+        aiAssistantEnabled,
+        aiAssistantExpiresAt,
         isActive,
       },
     },
@@ -341,6 +357,24 @@ export function validateUpdateSubscriptionInput(
     errors
   );
   if (checkIntervalMinutes !== undefined) packageData.checkIntervalMinutes = checkIntervalMinutes;
+
+  const aiAssistantEnabled = parseBooleanValue(
+    body.aiAssistantEnabled,
+    'aiAssistantEnabled',
+    errors
+  );
+  if (aiAssistantEnabled !== undefined) packageData.aiAssistantEnabled = aiAssistantEnabled;
+
+  const aiAssistantExpiresAt = parseDateValue(
+    body.aiAssistantExpiresAt,
+    'aiAssistantExpiresAt',
+    false,
+    errors,
+    true
+  );
+  if (aiAssistantExpiresAt !== undefined) {
+    packageData.aiAssistantExpiresAt = aiAssistantExpiresAt;
+  }
 
   const isActive = parseBooleanValue(body.isActive, 'isActive', errors);
   if (isActive !== undefined) packageData.isActive = isActive;

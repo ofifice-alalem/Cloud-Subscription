@@ -9,6 +9,7 @@ import {
   PowerOff,
   RefreshCw,
   ShieldCheck,
+  Sparkles,
   User,
 } from 'lucide-react';
 import { EmptyState, LoadingState, StatusBadge, type StatusType } from '@/components/data-display';
@@ -887,6 +888,74 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
                           subscription.wanEnabled ? 'غير محدد' : 'غير مطلوب (LAN فقط)'
                         )}
                       </dd>
+                    </div>
+                  </dl>
+                </section>
+              </div>
+
+              {/* Row 4: AI Assistant Service (Independent expiration date, works offline) */}
+              <div className="border-t border-border pt-8">
+                <section className="space-y-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <p className="text-start">
+                        <span
+                          dir="ltr"
+                          className="inline-block font-mono text-[9px] font-medium uppercase tracking-[0.22em] text-success"
+                        >
+                          AI ASSISTANT
+                        </span>
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <Sparkles className="h-4 w-4 text-success" strokeWidth={1.6} />
+                        <h2 className="text-base font-semibold text-foreground">
+                          خدمة المساعد الذكي (AI Assistant)
+                        </h2>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        اشتراك مستقل بتاريخ انتهاء خاص ويعمل محلياً دون إنترنت.
+                      </p>
+                    </div>
+                    <StatusBadge
+                      status={
+                        !subscription.aiAssistantEnabled
+                          ? 'inactive'
+                          : subscription.status !== 'active'
+                            ? 'warning'
+                            : subscription.aiAssistantExpiresAt &&
+                                new Date(subscription.aiAssistantExpiresAt).getTime() <= Date.now()
+                              ? 'warning'
+                              : 'active'
+                      }
+                      label={
+                        !subscription.aiAssistantEnabled
+                          ? 'معطّلة'
+                          : subscription.status !== 'active'
+                            ? 'متوقفة — الاشتراك غير نشط'
+                            : subscription.aiAssistantExpiresAt &&
+                                new Date(subscription.aiAssistantExpiresAt).getTime() <= Date.now()
+                              ? 'منتهية'
+                              : 'مفعّلة'
+                      }
+                    />
+                  </div>
+
+                  <dl className="text-sm">
+                    <div className="table-row-hover flex items-center justify-between px-3.5 py-4 transition-colors">
+                      <dt className="text-xs text-muted-foreground">تاريخ انتهاء المساعد الذكي</dt>
+                      <dd
+                        dir="ltr"
+                        className="font-mono text-xs font-semibold tabular-nums text-foreground"
+                      >
+                        {formatDate(
+                          subscription.aiAssistantExpiresAt,
+                          subscription.aiAssistantEnabled ? 'غير محدد' : 'غير مفعّل'
+                        )}
+                      </dd>
+                    </div>
+                    <div className="table-row-alt table-row-hover flex items-center justify-between px-3.5 py-4 transition-colors">
+                      <dt className="text-xs text-muted-foreground">آلية العمل</dt>
+                      <dd className="text-foreground">محلياً دون إنترنت (ومع بوابة WAN عبر الإنترنت)</dd>
                     </div>
                   </dl>
                 </section>

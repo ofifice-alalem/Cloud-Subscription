@@ -25,7 +25,22 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 export const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, onOpenAutoFocus, ...props }, ref) => {
+>(
+  (
+    {
+      className,
+      children,
+      onOpenAutoFocus,
+      onPointerDownOutside,
+      onInteractOutside,
+      onFocusOutside,
+      ...props
+    },
+    ref
+  ) => {
+  const isInsideDatePickerPopup = (target: EventTarget | null) =>
+    target instanceof Element && Boolean(target.closest('[data-datepicker-popup="true"]'));
+
   const childArray = React.Children.toArray(children);
   const headerChildren = childArray.filter(
     (child) => React.isValidElement(child) && child.type === DialogHeader
@@ -58,6 +73,27 @@ export const DialogContent = React.forwardRef<
             }
             e.preventDefault();
             (e.currentTarget as HTMLElement)?.focus({ preventScroll: true });
+          }}
+          onPointerDownOutside={(e) => {
+            if (isInsideDatePickerPopup(e.target)) {
+              e.preventDefault();
+              return;
+            }
+            onPointerDownOutside?.(e);
+          }}
+          onInteractOutside={(e) => {
+            if (isInsideDatePickerPopup(e.target)) {
+              e.preventDefault();
+              return;
+            }
+            onInteractOutside?.(e);
+          }}
+          onFocusOutside={(e) => {
+            if (isInsideDatePickerPopup(e.target)) {
+              e.preventDefault();
+              return;
+            }
+            onFocusOutside?.(e);
           }}
           className={cn(
             'glass-modal pointer-events-auto relative flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-card border-t-2 border-t-primary p-0 outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-[0.98] data-[state=open]:zoom-in-[0.98] data-[state=open]:duration-200 data-[state=closed]:duration-150',
