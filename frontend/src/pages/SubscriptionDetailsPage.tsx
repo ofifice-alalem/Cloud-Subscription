@@ -474,10 +474,10 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
             )}
           </div>
 
-          {/* Scoped 1px Hairline Divider + Aligned 5-Column Metadata Strip */}
+          {/* Scoped 1px Hairline Divider + Aligned 6-Column Metadata Strip */}
           {subscription && subBadge && (
             <div className="border-t border-border pt-6">
-              <dl className="grid grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-3 lg:grid-cols-5 lg:divide-x lg:divide-x-reverse lg:divide-border">
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-6 lg:divide-x lg:divide-x-reverse lg:divide-border">
                 <div className="lg:pe-6">
                   <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
                     حالة الاشتراك
@@ -515,6 +515,43 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
                         subscription.wanEnabled ? 'غير محدد' : 'LAN فقط'
                       )}
                     </span>
+                  </dd>
+                </div>
+                <div className="lg:px-6">
+                  <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+                    المساعد الذكي (AI)
+                  </dt>
+                  <dd className="mt-2 space-y-1">
+                    <StatusBadge
+                      status={
+                        !subscription.aiAssistantEnabled
+                          ? 'inactive'
+                          : subscription.status !== 'active'
+                            ? 'warning'
+                            : subscription.aiAssistantExpiresAt &&
+                                new Date(subscription.aiAssistantExpiresAt).getTime() <= Date.now()
+                              ? 'warning'
+                              : 'active'
+                      }
+                      label={
+                        !subscription.aiAssistantEnabled
+                          ? 'معطّل'
+                          : subscription.status !== 'active'
+                            ? 'متوقف'
+                            : subscription.aiAssistantExpiresAt &&
+                                new Date(subscription.aiAssistantExpiresAt).getTime() <= Date.now()
+                              ? 'منتهي'
+                              : 'مفعّل'
+                      }
+                    />
+                    {subscription.aiAssistantEnabled && (
+                      <p
+                        dir="ltr"
+                        className="font-mono text-[11px] font-medium tabular-nums text-muted-foreground"
+                      >
+                        {formatDate(subscription.aiAssistantExpiresAt, 'غير محدد')}
+                      </p>
+                    )}
                   </dd>
                 </div>
                 <div className="lg:ps-6">
@@ -806,8 +843,8 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
                 </section>
               </div>
 
-              {/* Row 3: 2-Column Independent Services Split */}
-              <div className="grid gap-10 border-t border-border pt-8 lg:grid-cols-2">
+              {/* Row 3: 3-Column Independent Services Split */}
+              <div className="grid gap-8 border-t border-border pt-8 lg:grid-cols-3">
                 <section className="space-y-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="space-y-1">
@@ -849,7 +886,7 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
                   </dl>
                 </section>
 
-                <section className="space-y-4 border-t border-border pt-8 lg:border-s lg:border-t-0 lg:ps-10 lg:pt-0">
+                <section className="space-y-4 border-t border-border pt-8 lg:border-s lg:border-t-0 lg:ps-8 lg:pt-0">
                   <div className="flex items-start justify-between gap-3">
                     <div className="space-y-1">
                       <p className="text-start">
@@ -891,11 +928,8 @@ export function SubscriptionDetailsPage({ clientId }: SubscriptionDetailsPagePro
                     </div>
                   </dl>
                 </section>
-              </div>
 
-              {/* Row 4: AI Assistant Service (Independent expiration date, works offline) */}
-              <div className="border-t border-border pt-8">
-                <section className="space-y-4">
+                <section className="space-y-4 border-t border-border pt-8 lg:border-s lg:border-t-0 lg:ps-8 lg:pt-0">
                   <div className="flex items-start justify-between gap-3">
                     <div className="space-y-1">
                       <p className="text-start">
